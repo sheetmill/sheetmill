@@ -81,13 +81,14 @@ the table, the Excel terms are those of Excel's object model on Windows (VBA); a
 | op | arguments | what is done in Excel | result |
 |---|---|---|---|
 | `open` | `alerts`: true turns Excel's alerts (`DisplayAlerts`) on for this open only (default false); `via`: `com` (the default: through Excel's object model) or `shell`; `repair`: `refuse` or `person`; `message` and `expect` for the person forms, as for `person` | `Workbooks.Open` with links not updated. `via: shell` opens the file as a double-click does; `repair: person` lets a person answer Excel's repair dialog | the workbook's name, or **refused** when the open fails |
+| `open_text` | `data_type`: `fixed_width` or `delimited`; `field_info`: for fixed width (where it is required), `[start, type]` pairs, the start counted in characters from 0; for delimited, `[column, type]` pairs, columns counted from 1; types `general`, `text`, `MDY`, `DMY`, `YMD`, `MYD`, `DYM`, `YDM`, `skip`, `EMD`; `origin`: `mac`, `windows`, `dos` or a code page number (65001 for UTF-8); `start_row`; for delimited, `delimiter`: `tab` (the default), `comma`, `semicolon`, `space` or one other character | `Workbooks.OpenText` with `DataType`, `FieldInfo` (the types as `xlColumnDataType` numbers), `Origin`, `StartRow` and the delimiter switches; an argument the step does not give is not passed, so it keeps Excel's default (Mac: `open text file`, with `data type`, `field info` and `origin`). Only as a workbook's first step, on a `.txt`, `.csv` or `.tsv` file; delimited text that needs column types is given a `.txt` name | the workbook's name, or **refused**, as for `open` |
 | `new_workbook` | none | `Workbooks.Add` | the workbook's name |
 | `app` | `get`: `version`, `build`, `build_number`, `standard_font`, `standard_font_size`, `calculation` | reads Excel's application settings: `build` is the full build, as in the header's `excel.build` (such as `16.0.19000.20000`; on Windows read from Office's installation, since the object model gives only the version and the build number), `build_number` is `Application.Build` (such as `19000`; Excel for Mac has none, and a job asking for it there is refused) | the values |
 | `workbook` | `get`/`set`: `date1904`, `saved` | the workbook's date system and saved flag | the values |
 | `calculate` | `kind`: `normal`, `full`, `rebuild` | `Calculate`, `CalculateFull`, `CalculateFullRebuild` (Mac: `calculate`, `calculate full`, `calculate full rebuild`) | none |
 | `write` | `range` and one of `values` (rows of values), `formulas`, `formulas2` (rows of formula text), `paste_text` (lines) | sets `Value2`, `Formula` or `Formula2` (the dynamic-array form); `paste_text` pastes the lines as typed text through the clipboard | per cell, whether it took |
 | `read` | `range`, `props` from `text`, `value2`, `formula`, `formula2`, `number_format`, `number_format_local`, `column_width`, `row_height`, `width`, `height`, `left`, `top` | reads each property; `text` is what the cell displays at its current width (`Range.Text`, one cell at a time) | a grid per property (values typed, below) |
-| `read_format` | `range`, `props` such as `font.color`, `interior.pattern`, `borders.bottom.line_style`, `align.horizontal`; `display` | reads the cell's own format, or with `display: true` the format Excel displays (number-format colors, conditional formats, table styles: `DisplayFormat`) | per cell, each property or its error |
+| `read_format` | `range`; `props` from `font.name`, `font.size`, `font.bold`, `font.italic`, `font.underline`, `font.strikethrough`, `font.color`, `interior.color`, `interior.pattern`, `borders.<edge>.<line_style, weight or color>` (edges `left`, `top`, `bottom`, `right`, `diagonal_down`, `diagonal_up`), `align.horizontal`, `align.vertical`, `align.wrap`, `align.orientation`, `align.indent`, `align.shrink`; `display` | reads the cell's own format, or with `display: true` the format Excel displays (number-format colors, conditional formats, table styles: `DisplayFormat`), every font style and border included (Mac: `display format`) | per cell, each property or its error, as the object model gives it: `true` or `false` for bold, italic, strikethrough, wrap and shrink; colors as `r + 256 g + 65536 b`; underline, pattern, line style, weight and alignment as Excel's constants (`xlUnderlineStyle`, `xlPattern`, `xlLineStyle`, `xlBorderWeight`, `xlHAlign` and `xlVAlign`: line style 1 is continuous, weight 2 thin) |
 | `copy_text` | `range` | copies the range (`Range.Copy`) and reads the text Excel puts on the clipboard; the clipboard is restored after | the text |
 | `set_size` | `columns` with `width` (Excel's character units) or `rows` with `height` (points) | sets column widths or row heights | the sizes Excel reports back |
 | `autofit` | `columns` | `AutoFit` on whole columns | the widths after |
@@ -162,12 +163,18 @@ computed from the files the job received), and a `header`: the fields a capture'
 
 **Values** read with `value2` are typed: `{"t": "number", "repr": "0.1"}` (the exact double as its
 shortest text), `{"t": "text", "v": "…"}`, `{"t": "bool", "v": true}`, `{"t": "empty"}`, and
-`{"t": "error", "v": "#N/A"}`. An error is named by the code Excel returns for it, and Excel
-returns the same code for some errors it displays differently: such an error reads as the code
-with every error the code is known to stand for, never as one of them, as in
-`{"t": "error", "v": "#ERROR2051", "seen_as": ["#BUSY!", "#CALC!"]}`. What the cell shows is its
-`text`, read beside `value2`. The value of record is read from a saved copy with the package's
-own reader, as for any capture; reads through Excel are secondary.
+`{"t": "error", "v": "#N/A", "int": -2146826246}`, where `int` is the integer Excel's object
+model gives for the error, `0x800A0000` plus the error's code (2042 for `#N/A`). `v` names the
+error as Excel displays it when the code stands for one error. Otherwise `v` is `#ERROR` followed
+by the code: for a code with no known name, such as `#ERROR2054`, and for a code Excel returns
+for errors it displays differently, which reads with every error the code is known to stand for
+and never as one of them, as in
+`{"t": "error", "v": "#ERROR2051", "int": -2146826237, "seen_as": ["#BUSY!", "#CALC!"]}`
+(code 2051 for a stored `#BUSY!` and for a rich `#CALC!`, as xlio's Windows capture
+[`error_kinds.tsv`](https://github.com/sheetmill/xlio/blob/00f5026d8171f38efea897f8ff4dba935a83985d/tests/captures/windows/error_kinds.tsv)
+records, xlio 0.6.0). What the cell shows is its `text`, read beside `value2`. The value of
+record is read from a saved copy with the package's own reader, as for any capture; reads
+through Excel are secondary.
 
 **A capture's header.** A package copies `result.json`'s `header` whole into its capture's
 header. It holds the format version (`format`), the version of the program that ran the job
@@ -236,4 +243,7 @@ The manifest names inputs by file name only, and the generator recreates them; t
   then lack the new fields. Extended on 2026-11-28 without changing manifests: a `value2` read
   reports an error code Excel returns for more than one displayed error as the code, with the
   errors it stands for in `seen_as`; results written before then could name such a code as one
-  of its errors.
+  of its errors. Extended on 2026-11-29 without changing manifests: a new operation,
+  `open_text`, opens a text file as fixed-width or delimited columns (`Workbooks.OpenText`),
+  and `read_format` reads `font.strikethrough`, so a `display` read gives every displayed font
+  style and border.
