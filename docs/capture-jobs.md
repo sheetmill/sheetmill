@@ -162,7 +162,11 @@ computed from the files the job received), and a `header`: the fields a capture'
 
 **Values** read with `value2` are typed: `{"t": "number", "repr": "0.1"}` (the exact double as its
 shortest text), `{"t": "text", "v": "…"}`, `{"t": "bool", "v": true}`, `{"t": "empty"}`, and
-`{"t": "error", "v": "#N/A"}`. The value of record is read from a saved copy with the package's
+`{"t": "error", "v": "#N/A"}`. An error is named by the code Excel returns for it, and Excel
+returns the same code for some errors it displays differently: such an error reads as the code
+with every error the code is known to stand for, never as one of them, as in
+`{"t": "error", "v": "#ERROR2051", "seen_as": ["#BUSY!", "#CALC!"]}`. What the cell shows is its
+`text`, read beside `value2`. The value of record is read from a saved copy with the package's
 own reader, as for any capture; reads through Excel are secondary.
 
 **A capture's header.** A package copies `result.json`'s `header` whole into its capture's
@@ -229,4 +233,7 @@ The manifest names inputs by file name only, and the generator recreates them; t
   lists every face the job uses, a new `fonts_missing` field lists the faces with no font file,
   a new `font_smoothing` field is checked before every job, and a job is refused when the
   screen's size or DPI differs from the values expected for the machine. Headers written before
-  then lack the new fields.
+  then lack the new fields. Extended on 2026-11-28 without changing manifests: a `value2` read
+  reports an error code Excel returns for more than one displayed error as the code, with the
+  errors it stands for in `seen_as`; results written before then could name such a code as one
+  of its errors.
