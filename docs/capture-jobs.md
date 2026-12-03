@@ -33,8 +33,9 @@ workbooks (`.xlsm`, `.xls`, or any package holding a VBA project), packages with
 data connections, query tables or embedded objects, formulas that reach outside the machine or
 run code (`WEBSERVICE`, `IMAGE`, `RTD`, `CALL`, `REGISTER`, `EXEC`, `STOCKHISTORY`, `PY`),
 references to other workbooks, and DDE forms (a `|` outside a string literal in a formula, in
-workbooks and in text files alike). Excel opens every file with macros disabled and with links
-not updated.
+workbooks and in text files alike). The formulas a manifest carries itself (`write`'s formulas and
+`defined_name`'s `refers_to`) are checked the same way. Excel opens every file with macros
+disabled and with links not updated.
 
 ## The manifest (`job.json`)
 
@@ -81,14 +82,14 @@ the table, the Excel terms are those of Excel's object model on Windows (VBA); a
 | op | arguments | what is done in Excel | result |
 |---|---|---|---|
 | `open` | `alerts`: true turns Excel's alerts (`DisplayAlerts`) on for this open only (default false); `via`: `com` (the default: through Excel's object model) or `shell`; `repair`: `refuse` or `person`; `message` and `expect` for the person forms, as for `person` | `Workbooks.Open` with links not updated. `via: shell` opens the file as a double-click does; `repair: person` lets a person answer Excel's repair dialog | the workbook's name, or **refused** when the open fails |
-| `open_text` | `data_type`: `fixed_width` or `delimited`; `field_info`: for fixed width (where it is required), `[start, type]` pairs, the start counted in characters from 0; for delimited, `[column, type]` pairs, columns counted from 1; types `general`, `text`, `MDY`, `DMY`, `YMD`, `MYD`, `DYM`, `YDM`, `skip`, `EMD`; `origin`: `mac`, `windows`, `dos` or a code page number (65001 for UTF-8); `start_row`; for delimited, `delimiter`: `tab` (the default), `comma`, `semicolon`, `space` or one other character | `Workbooks.OpenText` with `DataType`, `FieldInfo` (the types as `xlColumnDataType` numbers), `Origin`, `StartRow` and the delimiter switches; an argument the step does not give is not passed, so it keeps Excel's default (Mac: `open text file`, with `data type`, `field info` and `origin`). Only as a workbook's first step, on a `.txt`, `.csv` or `.tsv` file; delimited text that needs column types is given a `.txt` name | the workbook's name, or **refused**, as for `open` |
+| `open_text` | `data_type`: `fixed_width` or `delimited`; `field_info`: for fixed width (where it is required), `[start, type]` pairs, the start counted in characters from 0; for delimited, `[column, type]` pairs, columns counted from 1; types `general`, `text`, `MDY`, `DMY`, `YMD`, `MYD`, `DYM`, `YDM`, `skip`, `EMD`; `origin`: `mac`, `windows`, `dos` or a code page number (65001 for UTF-8); `start_row`; for delimited, `delimiter`: `tab` (the default), `comma`, `semicolon`, `space` or one other character | `Workbooks.OpenText` with `DataType`, `FieldInfo` (the types as `XlColumnDataType` numbers), `Origin`, `StartRow` and the delimiter switches; an argument the step does not give is not passed, so it keeps Excel's default (Mac: `open text file`, with `data type`, `field info` and `origin`). Only as a workbook's first step, on a `.txt`, `.csv` or `.tsv` file; delimited text that needs column types is given a `.txt` name | the workbook's name, or **refused**, as for `open` |
 | `new_workbook` | none | `Workbooks.Add` | the workbook's name |
 | `app` | `get`: `version`, `build`, `build_number`, `standard_font`, `standard_font_size`, `calculation` | reads Excel's application settings: `build` is the full build, as in the header's `excel.build` (such as `16.0.19000.20000`; on Windows read from Office's installation, since the object model gives only the version and the build number), `build_number` is `Application.Build` (such as `19000`; Excel for Mac has none, and a job asking for it there is refused) | the values |
 | `workbook` | `get`/`set`: `date1904`, `saved` | the workbook's date system and saved flag | the values |
 | `calculate` | `kind`: `normal`, `full`, `rebuild` | `Calculate`, `CalculateFull`, `CalculateFullRebuild` (Mac: `calculate`, `calculate full`, `calculate full rebuild`) | none |
 | `write` | `range` and one of `values` (rows of values), `formulas`, `formulas2` (rows of formula text), `paste_text` (lines) | sets `Value2`, `Formula` or `Formula2` (the dynamic-array form); `paste_text` pastes the lines as typed text through the clipboard | per cell, whether it took |
 | `read` | `range`, `props` from `text`, `value2`, `formula`, `formula2`, `number_format`, `number_format_local`, `column_width`, `row_height`, `width`, `height`, `left`, `top` | reads each property; `text` is what the cell displays at its current width (`Range.Text`, one cell at a time) | a grid per property (values typed, below) |
-| `read_format` | `range`; `props` from `font.name`, `font.size`, `font.bold`, `font.italic`, `font.underline`, `font.strikethrough`, `font.color`, `interior.color`, `interior.pattern`, `borders.<edge>.<line_style, weight or color>` (edges `left`, `top`, `bottom`, `right`, `diagonal_down`, `diagonal_up`), `align.horizontal`, `align.vertical`, `align.wrap`, `align.orientation`, `align.indent`, `align.shrink`, `locked`; `display` | reads the cell's own format, or with `display: true` the format Excel displays (number-format colors, conditional formats, table styles: `DisplayFormat`), every font style and border included (Mac: `display format`) | per cell, each property or its error, as the object model gives it: `true` or `false` for bold, italic, strikethrough, wrap, shrink and locked; colors as `r + 256 g + 65536 b`; underline, pattern, line style, weight and alignment as Excel's constants (`xlUnderlineStyle`, `xlPattern`, `xlLineStyle`, `xlBorderWeight`, `xlHAlign` and `xlVAlign`: line style 1 is continuous, weight 2 thin) |
+| `read_format` | `range`; `props` from `font.name`, `font.size`, `font.bold`, `font.italic`, `font.underline`, `font.strikethrough`, `font.color`, `interior.color`, `interior.pattern`, `borders.<edge>.<line_style, weight or color>` (edges `left`, `top`, `bottom`, `right`, `diagonal_down`, `diagonal_up`), `align.horizontal`, `align.vertical`, `align.wrap`, `align.orientation`, `align.indent`, `align.shrink`, `locked`; `display` | reads the cell's own format, or with `display: true` the format Excel displays (number-format colors, conditional formats, table styles: `DisplayFormat`), every font style and border included (Mac: `display format`) | per cell, each property or its error, as the object model gives it: `true` or `false` for bold, italic, strikethrough, wrap, shrink and locked; colors as `r + 256 g + 65536 b`; underline, pattern, line style, weight and alignment as Excel's constants (`XlUnderlineStyle`, `XlPattern`, `XlLineStyle`, `XlBorderWeight`, `XlHAlign` and `XlVAlign`: line style 1 is continuous, weight 2 thin) |
 | `copy_text` | `range` | copies the range (`Range.Copy`) and reads the text Excel puts on the clipboard; the clipboard is restored after | the text |
 | `set_size` | `columns` with `width` (Excel's character units) or `rows` with `height` (points) | sets column widths or row heights | the sizes Excel reports back |
 | `autofit` | `columns` | `AutoFit` on whole columns | the widths after |
@@ -101,7 +102,7 @@ the table, the Excel terms are those of Excel's object model on Windows (VBA); a
 | `move_sheet` | `sheet`; `before` or `after` | `Worksheet.Move` with `Before` or `After` | the worksheets' names in order, or **refused** |
 | `sheet_visibility` | `sheet`; `visibility`: `visible`, `hidden` or `very_hidden` | sets `Worksheet.Visible` (`xlSheetVisible`, `xlSheetHidden`, `xlSheetVeryHidden`) | the visibility read back, or **refused** |
 | `tab_color` | `sheet`; `color`, as for `format`, or `null` for none | sets `Tab.Color`, or `Tab.ColorIndex` to `xlColorIndexNone` | the color read back (`null` for none), or **refused** |
-| `defined_name` | `name`; `sheet` for a sheet-level name (without it, the workbook's); `refers_to`, a formula such as `=Sheet1!$A$1` or `=0.05`, checked as every formula a job carries is, or `delete: true` | `Names.Add` (`Workbook.Names` or `Worksheet.Names`) with the name and `RefersTo`, or `Name.Delete` | the name and `RefersTo` as Excel keeps them, and the earlier `RefersTo` when the name existed (`before`); none for a delete; or **refused** |
+| `defined_name` | `name`; `sheet` for a sheet-level name (without it, the workbook's); `refers_to`, a formula such as `=Sheet1!$A$1` or `=0.05`, checked as the input files' formulas are ("Inputs a job refuses"), or `delete: true` | `Names.Add` (`Workbook.Names` or `Worksheet.Names`) with the name and `RefersTo`, or `Name.Delete` | the name and `RefersTo` as Excel keeps them, and the earlier `RefersTo` when the name existed (`before`); none for a delete; or **refused** |
 | `select_sheets` | `sheets`: a list of sheet names | activates the workbook and selects the sheets together (`Worksheets(Array(...)).Select`) | the selected sheets read back |
 | `pivot_table` | `source` (a range with its header row); `destination` (one cell, on a sheet the workbook has); optional `name`; fields by their header text in `rows`, `columns` and `filters` (each field in one of them); `values`, a list of `{"field", "function"}` with `function` one of `sum`, `count`, `average`, `max`, `min` | `PivotCaches.Create` from the source with version 6, then `CreatePivotTable` at the destination; each field's `Orientation`; `AddDataField` and the data field's `Function` | the table's name, sheet, range (`TableRange2`, with the filter area), version, and its row, column, filter and value fields as Excel lists them |
 | `slicer` | `pivot` (a pivot table's name), `field`, `sheet` | `SlicerCaches.Add2` for the pivot table's field, then `Slicers.Add` on the sheet | the slicer cache's and the slicer's names |
@@ -178,12 +179,13 @@ quit: checked after cleanup), `notes`, and per workbook its open time and each s
 computed from the files the job received), and a `header`: the fields a capture's header copies
 (below).
 
-A structural edit (`insert`, `delete`, `rename_sheet`, `delete_sheet`, `add_sheet`, `move_sheet`,
-`sheet_visibility`, `tab_color`, `defined_name`) for which Excel raises an error is the step's
-result: its status is `refused`, and its `error` gives the error's `number` (VBA's `Err.Number`)
-and `description` (`Err.Description`, Excel's message). The workbook's later steps still run, so
-a later `save_as` saves the workbook as Excel left it. A sheet, or a name to delete, that the
-workbook does not have is an `error`, which ends the workbook's steps, as any other error does.
+A structural edit (`insert`, `delete`, `rename_sheet`, `delete_sheet`) or a sheet or name change
+(`add_sheet`, `move_sheet`, `sheet_visibility`, `tab_color`, `defined_name`) for which Excel
+raises an error is the step's result: its status is `refused`, and its `error` gives the error's
+`number` (VBA's `Err.Number`) and `description` (`Err.Description`, Excel's message). The
+workbook's later steps still run, so a later `save_as` saves the workbook as Excel left it. A
+sheet, or a name to delete, that the workbook does not have is an `error`, which ends the
+workbook's steps, as any other error does.
 
 **Values** read with `value2` are typed: `{"t": "number", "repr": "0.1"}` (the exact double as its
 shortest text), `{"t": "text", "v": "…"}`, `{"t": "bool", "v": true}`, `{"t": "empty"}`, and
@@ -194,9 +196,10 @@ by the code: for a code with no known name, such as `#ERROR2054`, and for a code
 for errors it displays differently, which reads with every error the code is known to stand for
 and never as one of them, as in
 `{"t": "error", "v": "#ERROR2051", "int": -2146826237, "seen_as": ["#BUSY!", "#CALC!"]}`
-(code 2051 for a stored `#BUSY!` and for a rich `#CALC!`, as xlio's Windows capture
+(code 2051 both for `#BUSY!` written plainly in a cell's `<v>` and for `#CALC!` as an error rich
+value, `errorType` 14, as xlio 0.6.0's Windows capture
 [`error_kinds.tsv`](https://github.com/sheetmill/xlio/blob/00f5026d8171f38efea897f8ff4dba935a83985d/tests/captures/windows/error_kinds.tsv)
-records, xlio 0.6.0). What the cell shows is its `text`, read beside `value2`. The value of
+records). What the cell shows is its `text`, read beside `value2`. The value of
 record is read from a saved copy with the package's own reader, as for any capture; reads
 through Excel are secondary.
 
@@ -250,34 +253,36 @@ checksums, the machine's record). By kind of capture:
 | displayed text and widths | xlformat's number formats at set widths | `open`, `set_size` per width, `read` `text` and `column_width`, `copy_text` for the width-less form, `read_format` `font.color` with `display` | the step results |
 | window pictures | sheetpeek's fills at zoom 100 and 200 | `open`, `view`, `read` of cell geometry, `read_format` of displayed fills, `capture_window` per zoom and scrolled view | the pictures, by the package's measuring code (the pictures stay out of the repository) |
 | text files opened | [xlio](https://github.com/sheetmill/xlio)'s CSV fields | the `control` workbook, `open` of each CSV, `save_as` xlsx | the saved copies |
-| workbooks Excel builds | a pivot table, a slicer, a custom XML part, cell, column and row styles, hidden columns and rows, merged cells, sheets in order with their visibility, tab colors and selection, and defined names, as Excel writes them | `open`, `pivot_table`, `slicer`, `custom_xml`, `format`, `hide`, `merge`, `unmerge`, `add_sheet`, `move_sheet`, `sheet_visibility`, `tab_color`, `defined_name`, `select_sheets`, `save_as` xlsx | the saved copies |
+| workbooks Excel builds | as Excel writes them: a pivot table; a slicer; a custom XML part; cell, column and row styles; hidden columns and rows; merged cells; sheets in order, with their visibility, tab colors and selection; defined names | `open`, `pivot_table`, `slicer`, `custom_xml`, `format`, `hide`, `merge`, `unmerge`, `add_sheet`, `move_sheet`, `sheet_visibility`, `tab_color`, `defined_name`, `select_sheets`, `save_as` xlsx | the saved copies |
 
 The manifest names inputs by file name only, and the generator recreates them; the header's
 `inputs` lets a reader confirm that the regenerated files are the ones the job opened.
 
 ## Versions
 
-- **1** (2026-11-21): the first version. Corrected the same day, before any committed capture
-  used it, so that `requires.edition` is checked rather than only recorded, the `app`
-  operation's `build` is the full build, and `requires.excel_build_min` gives one minimum per
-  platform, keyed `windows` and `macos` (a plain string is refused); manifests keep
-  `"schema": 1`. Extended on 2026-11-23 without changing manifests: the header's `fonts`
-  lists every face the job uses, a new `fonts_missing` field lists the faces with no font file,
-  a new `font_smoothing` field is checked before every job, and a job is refused when the
-  screen's size or DPI differs from the values expected for the machine. Headers written before
-  then lack the new fields. Extended on 2026-11-28 without changing manifests: a `value2` read
-  reports an error code Excel returns for more than one displayed error as the code, with the
-  errors it stands for in `seen_as`; results written before then could name such a code as one
-  of its errors. Extended on 2026-11-29 without changing manifests: a new operation,
-  `open_text`, opens a text file as fixed-width or delimited columns (`Workbooks.OpenText`),
-  and `read_format` reads `font.strikethrough`, so a `display` read gives every displayed font
-  style and border. Extended on 2026-12-02 without changing manifests: four new operations,
-  `insert`, `delete`, `rename_sheet` and `delete_sheet`, make a structural edit, and an edit
-  Excel refuses is recorded as the step's result with Excel's error number and message; three
-  more, `pivot_table`, `slicer` and `custom_xml`, add those objects to a workbook; and `format`
-  sets cell formats with `read_format`'s names, which now include `locked`. Extended on 2026-12-03
-  without changing manifests: `hide` hides or shows whole columns and rows, `merge` and `unmerge`
-  merge cells and record each value the merge changed, and `format` takes whole columns and rows;
-  `add_sheet`, `move_sheet`, `sheet_visibility`, `tab_color`, `defined_name` and `select_sheets`
-  work with sheets and names, and Excel's refusal of a sheet or name change is recorded as for the
-  structural edits.
+- **1** (2026-11-21): the first version. None of the changes below changes manifests, which keep
+  `"schema": 1`.
+  - 2026-11-21, corrected before any committed capture used it: `requires.edition` is checked
+    rather than only recorded; the `app` operation's `build` is the full build; and
+    `requires.excel_build_min` gives one minimum per platform, keyed `windows` and `macos` (a
+    plain string is refused).
+  - 2026-11-23: the header's `fonts` lists every face the job uses; a new `fonts_missing` field
+    lists the faces with no font file; a new `font_smoothing` field is checked before every job;
+    and a job is refused when the screen's size or DPI differs from the values expected for the
+    machine. Headers written before then lack the new fields.
+  - 2026-11-28: a `value2` read reports an error code Excel returns for more than one displayed
+    error as the code, with the errors it stands for in `seen_as`; results written before then
+    could name such a code as one of its errors.
+  - 2026-11-29: a new operation, `open_text`, opens a text file as fixed-width or delimited
+    columns (`Workbooks.OpenText`); and `read_format` reads `font.strikethrough`, so a `display`
+    read gives every displayed font style and border.
+  - 2026-12-02: four new operations, `insert`, `delete`, `rename_sheet` and `delete_sheet`, make
+    a structural edit, and an edit Excel refuses is recorded as the step's result with Excel's
+    error number and message; three more, `pivot_table`, `slicer` and `custom_xml`, add those
+    objects to a workbook; and `format` sets cell formats with `read_format`'s names, which now
+    include `locked`.
+  - 2026-12-03: `hide` hides or shows whole columns and rows; `merge` and `unmerge` merge cells
+    and record each value the merge changed; `format` takes whole columns and rows; and
+    `add_sheet`, `move_sheet`, `sheet_visibility`, `tab_color`, `defined_name` and
+    `select_sheets` work with sheets and names, with Excel's refusal of a sheet or name change
+    recorded as for the structural edits.
