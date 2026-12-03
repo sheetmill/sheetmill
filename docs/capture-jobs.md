@@ -88,10 +88,18 @@ the table, the Excel terms are those of Excel's object model on Windows (VBA); a
 | `calculate` | `kind`: `normal`, `full`, `rebuild` | `Calculate`, `CalculateFull`, `CalculateFullRebuild` (Mac: `calculate`, `calculate full`, `calculate full rebuild`) | none |
 | `write` | `range` and one of `values` (rows of values), `formulas`, `formulas2` (rows of formula text), `paste_text` (lines) | sets `Value2`, `Formula` or `Formula2` (the dynamic-array form); `paste_text` pastes the lines as typed text through the clipboard | per cell, whether it took |
 | `read` | `range`, `props` from `text`, `value2`, `formula`, `formula2`, `number_format`, `number_format_local`, `column_width`, `row_height`, `width`, `height`, `left`, `top` | reads each property; `text` is what the cell displays at its current width (`Range.Text`, one cell at a time) | a grid per property (values typed, below) |
-| `read_format` | `range`; `props` from `font.name`, `font.size`, `font.bold`, `font.italic`, `font.underline`, `font.strikethrough`, `font.color`, `interior.color`, `interior.pattern`, `borders.<edge>.<line_style, weight or color>` (edges `left`, `top`, `bottom`, `right`, `diagonal_down`, `diagonal_up`), `align.horizontal`, `align.vertical`, `align.wrap`, `align.orientation`, `align.indent`, `align.shrink`; `display` | reads the cell's own format, or with `display: true` the format Excel displays (number-format colors, conditional formats, table styles: `DisplayFormat`), every font style and border included (Mac: `display format`) | per cell, each property or its error, as the object model gives it: `true` or `false` for bold, italic, strikethrough, wrap and shrink; colors as `r + 256 g + 65536 b`; underline, pattern, line style, weight and alignment as Excel's constants (`xlUnderlineStyle`, `xlPattern`, `xlLineStyle`, `xlBorderWeight`, `xlHAlign` and `xlVAlign`: line style 1 is continuous, weight 2 thin) |
+| `read_format` | `range`; `props` from `font.name`, `font.size`, `font.bold`, `font.italic`, `font.underline`, `font.strikethrough`, `font.color`, `interior.color`, `interior.pattern`, `borders.<edge>.<line_style, weight or color>` (edges `left`, `top`, `bottom`, `right`, `diagonal_down`, `diagonal_up`), `align.horizontal`, `align.vertical`, `align.wrap`, `align.orientation`, `align.indent`, `align.shrink`, `locked`; `display` | reads the cell's own format, or with `display: true` the format Excel displays (number-format colors, conditional formats, table styles: `DisplayFormat`), every font style and border included (Mac: `display format`) | per cell, each property or its error, as the object model gives it: `true` or `false` for bold, italic, strikethrough, wrap, shrink and locked; colors as `r + 256 g + 65536 b`; underline, pattern, line style, weight and alignment as Excel's constants (`xlUnderlineStyle`, `xlPattern`, `xlLineStyle`, `xlBorderWeight`, `xlHAlign` and `xlVAlign`: line style 1 is continuous, weight 2 thin) |
 | `copy_text` | `range` | copies the range (`Range.Copy`) and reads the text Excel puts on the clipboard; the clipboard is restored after | the text |
 | `set_size` | `columns` with `width` (Excel's character units) or `rows` with `height` (points) | sets column widths or row heights | the sizes Excel reports back |
 | `autofit` | `columns` | `AutoFit` on whole columns | the widths after |
+| `insert` | `range` (cells such as `Sheet1!C7:H7`, whole rows such as `Sheet1!7:7`, or whole columns such as `Sheet1!C:C`); `shift`: `down` or `right`, required unless the range is whole rows or columns (then ignored) | `Range.Insert` with `xlShiftDown` or `xlShiftToRight` (Mac: `insert into range`, `shift shift down` or `shift to right`) | none, or **refused** (below) |
+| `delete` | as for `insert`, with `shift`: `up` or `left` | `Range.Delete` with `xlShiftUp` or `xlShiftToLeft` (Mac: `delete range`, `shift shift up` or `shift to left`) | none, or **refused** |
+| `rename_sheet` | `sheet`; `name`, any text up to 255 characters (Excel decides which names it accepts) | sets `Worksheet.Name` (Mac: `set name of worksheet`) | the name Excel kept, or **refused** |
+| `delete_sheet` | `sheet` | `Worksheet.Delete`; alerts are off (`DisplayAlerts`), so no confirmation is asked (Mac: `delete worksheet`) | none, or **refused** |
+| `pivot_table` | `source` (a range with its header row); `destination` (one cell, on a sheet the workbook has); optional `name`; fields by their header text in `rows`, `columns` and `filters` (each field in one of them); `values`, a list of `{"field", "function"}` with `function` one of `sum`, `count`, `average`, `max`, `min` | `PivotCaches.Create` from the source with version 6, then `CreatePivotTable` at the destination; each field's `Orientation`; `AddDataField` and the data field's `Function` | the table's name, sheet, range (`TableRange2`, with the filter area), version, and its row, column, filter and value fields as Excel lists them |
+| `slicer` | `pivot` (a pivot table's name), `field`, `sheet` | `SlicerCaches.Add2` for the pivot table's field, then `Slicers.Add` on the sheet | the slicer cache's and the slicer's names |
+| `format` | `range`; any of: `number_format`; `font` with `bold`, `italic`, `size`, `color`; `interior` with `color`; `borders` by edge (`left`, `top`, `bottom`, `right`, `diagonal_down`, `diagonal_up`), each with `line_style` and `weight`; `align` with `horizontal`, `vertical`, `wrap`; `locked`. Names and value forms are `read_format`'s, so a format written can be read back | sets only what the step names, in this order whatever order the step gives: `NumberFormat`; `Font` `Bold`, `Italic`, `Size`, `Color`; `Interior.Color`; each edge in the order above, `LineStyle` before `Weight`; `HorizontalAlignment`, `VerticalAlignment`, `WrapText`; `Locked`. Borders are the range's own edges (`Range.Borders`): on several cells, `top` goes on the top row only | the settings applied, in that order |
+| `custom_xml` | `xml`: XML text of at most 65,536 characters, with no document type, entity or XInclude (each could make the parser read another file) | `CustomXMLParts.Add` | the part's namespace and the workbook's count of parts |
 | `view` | `sheet`, `zoom` (10 to 400), `select`, `scroll_row`, `scroll_column` | activates the sheet, sets the zoom first, then the selection and the top-left visible cell | the zoom, the visible range and the window's bounds |
 | `capture_window` | `name` (a `.png`), `stable` (default true: wait until the window has settled, below; false: one shot at once), `regions` (`tabs`) | a picture of Excel's window, taken once the window has settled (below) | the picture, its size, the pixels per point and how it settled |
 | `save_as` | `name`, `format`: `xlsx`, `csv`, `pdf`, `html`, `web_archive` | saves a copy (`SaveAs`; PDF: `ExportAsFixedFormat`); the open workbook takes the copy's name, as in Excel (Mac: `save as`; `web_archive` is Excel for Mac's `HTML file format`, a single web archive file; Excel for Mac has no equivalent of `html`, a page with a folder of files) | the file, kept with the results |
@@ -161,6 +169,12 @@ quit: checked after cleanup), `notes`, and per workbook its open time and each s
 computed from the files the job received), and a `header`: the fields a capture's header copies
 (below).
 
+A structural edit (`insert`, `delete`, `rename_sheet`, `delete_sheet`) for which Excel raises an
+error is the step's result: its status is `refused`, and its `error` gives the error's `number`
+(VBA's `Err.Number`) and `description` (`Err.Description`, Excel's message). The workbook's later
+steps still run, so a later `save_as` saves the workbook as Excel left it. A sheet the workbook
+does not have is an `error`, which ends the workbook's steps, as any other error does.
+
 **Values** read with `value2` are typed: `{"t": "number", "repr": "0.1"}` (the exact double as its
 shortest text), `{"t": "text", "v": "…"}`, `{"t": "bool", "v": true}`, `{"t": "empty"}`, and
 `{"t": "error", "v": "#N/A", "int": -2146826246}`, where `int` is the integer Excel's object
@@ -226,6 +240,7 @@ checksums, the machine's record). By kind of capture:
 | displayed text and widths | xlformat's number formats at set widths | `open`, `set_size` per width, `read` `text` and `column_width`, `copy_text` for the width-less form, `read_format` `font.color` with `display` | the step results |
 | window pictures | sheetpeek's fills at zoom 100 and 200 | `open`, `view`, `read` of cell geometry, `read_format` of displayed fills, `capture_window` per zoom and scrolled view | the pictures, by the package's measuring code (the pictures stay out of the repository) |
 | text files opened | [xlio](https://github.com/sheetmill/xlio)'s CSV fields | the `control` workbook, `open` of each CSV, `save_as` xlsx | the saved copies |
+| workbooks Excel builds | a pivot table, a slicer, a custom XML part and cell styles, as Excel writes them | `open`, `pivot_table`, `slicer`, `custom_xml`, `format`, `save_as` xlsx | the saved copies |
 
 The manifest names inputs by file name only, and the generator recreates them; the header's
 `inputs` lets a reader confirm that the regenerated files are the ones the job opened.
@@ -246,4 +261,8 @@ The manifest names inputs by file name only, and the generator recreates them; t
   of its errors. Extended on 2026-11-29 without changing manifests: a new operation,
   `open_text`, opens a text file as fixed-width or delimited columns (`Workbooks.OpenText`),
   and `read_format` reads `font.strikethrough`, so a `display` read gives every displayed font
-  style and border.
+  style and border. Extended on 2026-12-02 without changing manifests: four new operations,
+  `insert`, `delete`, `rename_sheet` and `delete_sheet`, make a structural edit, and an edit
+  Excel refuses is recorded as the step's result with Excel's error number and message; three
+  more, `pivot_table`, `slicer` and `custom_xml`, add those objects to a workbook; and `format`
+  sets cell formats with `read_format`'s names, which now include `locked`.
