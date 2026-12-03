@@ -92,13 +92,22 @@ the table, the Excel terms are those of Excel's object model on Windows (VBA); a
 | `copy_text` | `range` | copies the range (`Range.Copy`) and reads the text Excel puts on the clipboard; the clipboard is restored after | the text |
 | `set_size` | `columns` with `width` (Excel's character units) or `rows` with `height` (points) | sets column widths or row heights | the sizes Excel reports back |
 | `autofit` | `columns` | `AutoFit` on whole columns | the widths after |
+| `hide` | `columns` (such as `Sheet1!C:E`) or `rows` (such as `Sheet1!5:7`); `hidden`: `true` hides, `false` shows | sets `EntireColumn.Hidden` or `EntireRow.Hidden` | `Hidden` read back, `null` when Excel reports a mix |
 | `insert` | `range` (cells such as `Sheet1!C7:H7`, whole rows such as `Sheet1!7:7`, or whole columns such as `Sheet1!C:C`); `shift`: `down` or `right`, required unless the range is whole rows or columns (then ignored) | `Range.Insert` with `xlShiftDown` or `xlShiftToRight` (Mac: `insert into range`, `shift shift down` or `shift to right`) | none, or **refused** (below) |
 | `delete` | as for `insert`, with `shift`: `up` or `left` | `Range.Delete` with `xlShiftUp` or `xlShiftToLeft` (Mac: `delete range`, `shift shift up` or `shift to left`) | none, or **refused** |
 | `rename_sheet` | `sheet`; `name`, any text up to 255 characters (Excel decides which names it accepts) | sets `Worksheet.Name` (Mac: `set name of worksheet`) | the name Excel kept, or **refused** |
 | `delete_sheet` | `sheet` | `Worksheet.Delete`; alerts are off (`DisplayAlerts`), so no confirmation is asked (Mac: `delete worksheet`) | none, or **refused** |
+| `add_sheet` | `name`; `before` or `after` (a sheet's name; with neither, `Worksheets.Add` puts the sheet before the active one) | `Worksheets.Add` with `Before` or `After`, then the new sheet's `Name`; a name Excel does not accept is **refused**, and the sheet added for it is deleted again | the worksheets' names in order, or **refused** |
+| `move_sheet` | `sheet`; `before` or `after` | `Worksheet.Move` with `Before` or `After` | the worksheets' names in order, or **refused** |
+| `sheet_visibility` | `sheet`; `visibility`: `visible`, `hidden` or `very_hidden` | sets `Worksheet.Visible` (`xlSheetVisible`, `xlSheetHidden`, `xlSheetVeryHidden`) | the visibility read back, or **refused** |
+| `tab_color` | `sheet`; `color`, as for `format`, or `null` for none | sets `Tab.Color`, or `Tab.ColorIndex` to `xlColorIndexNone` | the color read back (`null` for none), or **refused** |
+| `defined_name` | `name`; `sheet` for a sheet-level name (without it, the workbook's); `refers_to`, a formula such as `=Sheet1!$A$1` or `=0.05`, checked as every formula a job carries is, or `delete: true` | `Names.Add` (`Workbook.Names` or `Worksheet.Names`) with the name and `RefersTo`, or `Name.Delete` | the name and `RefersTo` as Excel keeps them, and the earlier `RefersTo` when the name existed (`before`); none for a delete; or **refused** |
+| `select_sheets` | `sheets`: a list of sheet names | activates the workbook and selects the sheets together (`Worksheets(Array(...)).Select`) | the selected sheets read back |
 | `pivot_table` | `source` (a range with its header row); `destination` (one cell, on a sheet the workbook has); optional `name`; fields by their header text in `rows`, `columns` and `filters` (each field in one of them); `values`, a list of `{"field", "function"}` with `function` one of `sum`, `count`, `average`, `max`, `min` | `PivotCaches.Create` from the source with version 6, then `CreatePivotTable` at the destination; each field's `Orientation`; `AddDataField` and the data field's `Function` | the table's name, sheet, range (`TableRange2`, with the filter area), version, and its row, column, filter and value fields as Excel lists them |
 | `slicer` | `pivot` (a pivot table's name), `field`, `sheet` | `SlicerCaches.Add2` for the pivot table's field, then `Slicers.Add` on the sheet | the slicer cache's and the slicer's names |
-| `format` | `range`; any of: `number_format`; `font` with `bold`, `italic`, `size`, `color`; `interior` with `color`; `borders` by edge (`left`, `top`, `bottom`, `right`, `diagonal_down`, `diagonal_up`), each with `line_style` and `weight`; `align` with `horizontal`, `vertical`, `wrap`; `locked`. Names and value forms are `read_format`'s, so a format written can be read back | sets only what the step names, in this order whatever order the step gives: `NumberFormat`; `Font` `Bold`, `Italic`, `Size`, `Color`; `Interior.Color`; each edge in the order above, `LineStyle` before `Weight`; `HorizontalAlignment`, `VerticalAlignment`, `WrapText`; `Locked`. Borders are the range's own edges (`Range.Borders`): on several cells, `top` goes on the top row only | the settings applied, in that order |
+| `format` | `range`: cells, whole columns (such as `Sheet1!C:C`) or whole rows (such as `Sheet1!5:5`); any of: `number_format`; `font` with `bold`, `italic`, `size`, `color`; `interior` with `color`; `borders` by edge (`left`, `top`, `bottom`, `right`, `diagonal_down`, `diagonal_up`), each with `line_style` and `weight`; `align` with `horizontal`, `vertical`, `wrap`; `locked`. Names and value forms are `read_format`'s, so a format written can be read back | sets only what the step names, in this order whatever order the step gives: `NumberFormat`; `Font` `Bold`, `Italic`, `Size`, `Color`; `Interior.Color`; each edge in the order above, `LineStyle` before `Weight`; `HorizontalAlignment`, `VerticalAlignment`, `WrapText`; `Locked`. Borders are the range's own edges (`Range.Borders`): on several cells, `top` goes on the top row only | the settings applied, in that order |
+| `merge` | `range` (cells) | `Range.Merge`; alerts are off (`DisplayAlerts`), so Excel asks nothing about the values the merge covers | `merged` (`MergeCells` read back), `area` (the merge area of the range's first cell), and `changed`: each cell whose value differs after the merge, with its value before and after, typed as for `read` |
+| `unmerge` | `range` (cells) | `Range.UnMerge` | as for `merge` |
 | `custom_xml` | `xml`: XML text of at most 65,536 characters, with no document type, entity or XInclude (each could make the parser read another file) | `CustomXMLParts.Add` | the part's namespace and the workbook's count of parts |
 | `view` | `sheet`, `zoom` (10 to 400), `select`, `scroll_row`, `scroll_column` | activates the sheet, sets the zoom first, then the selection and the top-left visible cell | the zoom, the visible range and the window's bounds |
 | `capture_window` | `name` (a `.png`), `stable` (default true: wait until the window has settled, below; false: one shot at once), `regions` (`tabs`) | a picture of Excel's window, taken once the window has settled (below) | the picture, its size, the pixels per point and how it settled |
@@ -169,11 +178,12 @@ quit: checked after cleanup), `notes`, and per workbook its open time and each s
 computed from the files the job received), and a `header`: the fields a capture's header copies
 (below).
 
-A structural edit (`insert`, `delete`, `rename_sheet`, `delete_sheet`) for which Excel raises an
-error is the step's result: its status is `refused`, and its `error` gives the error's `number`
-(VBA's `Err.Number`) and `description` (`Err.Description`, Excel's message). The workbook's later
-steps still run, so a later `save_as` saves the workbook as Excel left it. A sheet the workbook
-does not have is an `error`, which ends the workbook's steps, as any other error does.
+A structural edit (`insert`, `delete`, `rename_sheet`, `delete_sheet`, `add_sheet`, `move_sheet`,
+`sheet_visibility`, `tab_color`, `defined_name`) for which Excel raises an error is the step's
+result: its status is `refused`, and its `error` gives the error's `number` (VBA's `Err.Number`)
+and `description` (`Err.Description`, Excel's message). The workbook's later steps still run, so
+a later `save_as` saves the workbook as Excel left it. A sheet, or a name to delete, that the
+workbook does not have is an `error`, which ends the workbook's steps, as any other error does.
 
 **Values** read with `value2` are typed: `{"t": "number", "repr": "0.1"}` (the exact double as its
 shortest text), `{"t": "text", "v": "…"}`, `{"t": "bool", "v": true}`, `{"t": "empty"}`, and
@@ -240,7 +250,7 @@ checksums, the machine's record). By kind of capture:
 | displayed text and widths | xlformat's number formats at set widths | `open`, `set_size` per width, `read` `text` and `column_width`, `copy_text` for the width-less form, `read_format` `font.color` with `display` | the step results |
 | window pictures | sheetpeek's fills at zoom 100 and 200 | `open`, `view`, `read` of cell geometry, `read_format` of displayed fills, `capture_window` per zoom and scrolled view | the pictures, by the package's measuring code (the pictures stay out of the repository) |
 | text files opened | [xlio](https://github.com/sheetmill/xlio)'s CSV fields | the `control` workbook, `open` of each CSV, `save_as` xlsx | the saved copies |
-| workbooks Excel builds | a pivot table, a slicer, a custom XML part and cell styles, as Excel writes them | `open`, `pivot_table`, `slicer`, `custom_xml`, `format`, `save_as` xlsx | the saved copies |
+| workbooks Excel builds | a pivot table, a slicer, a custom XML part, cell, column and row styles, hidden columns and rows, merged cells, sheets in order with their visibility, tab colors and selection, and defined names, as Excel writes them | `open`, `pivot_table`, `slicer`, `custom_xml`, `format`, `hide`, `merge`, `unmerge`, `add_sheet`, `move_sheet`, `sheet_visibility`, `tab_color`, `defined_name`, `select_sheets`, `save_as` xlsx | the saved copies |
 
 The manifest names inputs by file name only, and the generator recreates them; the header's
 `inputs` lets a reader confirm that the regenerated files are the ones the job opened.
@@ -265,4 +275,9 @@ The manifest names inputs by file name only, and the generator recreates them; t
   `insert`, `delete`, `rename_sheet` and `delete_sheet`, make a structural edit, and an edit
   Excel refuses is recorded as the step's result with Excel's error number and message; three
   more, `pivot_table`, `slicer` and `custom_xml`, add those objects to a workbook; and `format`
-  sets cell formats with `read_format`'s names, which now include `locked`.
+  sets cell formats with `read_format`'s names, which now include `locked`. Extended on 2026-12-03
+  without changing manifests: `hide` hides or shows whole columns and rows, `merge` and `unmerge`
+  merge cells and record each value the merge changed, and `format` takes whole columns and rows;
+  `add_sheet`, `move_sheet`, `sheet_visibility`, `tab_color`, `defined_name` and `select_sheets`
+  work with sheets and names, and Excel's refusal of a sheet or name change is recorded as for the
+  structural edits.
