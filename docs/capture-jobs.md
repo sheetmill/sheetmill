@@ -88,18 +88,18 @@ the table, the Excel terms are those of Excel's object model on Windows (VBA); a
 | `app` | `get`: `version`, `build`, `build_number`, `standard_font`, `standard_font_size`, `calculation` | reads Excel's application settings: `build` is the full build, as in the header's `excel.build` (such as `16.0.19000.20000`; on Windows read from Office's installation, since the object model gives only the version and the build number), `build_number` is `Application.Build` (such as `19000`; Excel for Mac has none, and a job asking for it there is refused) | the values |
 | `workbook` | `get`/`set`: `date1904`, `saved` | the workbook's date system and saved flag | the values |
 | `calculate` | `kind`: `normal`, `full`, `rebuild` | `Calculate`, `CalculateFull`, `CalculateFullRebuild` (Mac: `calculate`, `calculate full`, `calculate full rebuild`) | none |
-| `write` | `range` and one of `values` (rows of values), `formulas`, `formulas2` (rows of formula text), `paste_text` (lines) | sets `Value2`, `Formula` or `Formula2` (the dynamic-array form); `paste_text` pastes the lines as typed text through the clipboard | per cell, whether it took |
+| `write` | `range` and one of `values` (rows of values), `formulas`, `formulas2` (rows of formula text), `paste_text` (lines without line breaks; each line that starts with `=`, `+`, `-` or `@` is checked as the input files' formulas are) | sets `Value2`, `Formula` or `Formula2` (the dynamic-array form); `paste_text` puts the lines on the clipboard, one after another, and pastes them with `Worksheet.Paste` at the range's first cell. It differs from the `paste_text` operation, which pastes any text into the selected cell and reads back every cell the text could fill | per cell, whether it took; for `paste_text`, each line's cell in the range's first column, with its `formula2` and `ok`, or `unchanged` when the paste left it as it was |
 | `read` | `range`, `props` from `text`, `value2`, `formula`, `formula2`, `number_format`, `number_format_local`, `column_width`, `row_height`, `width`, `height`, `left`, `top` | reads each property; `text` is what the cell displays at its current width (`Range.Text`, one cell at a time) | a grid per property (values typed, below) |
 | `read_format` | `range`; `props` from `font.name`, `font.size`, `font.bold`, `font.italic`, `font.underline`, `font.strikethrough`, `font.superscript`, `font.subscript`, `font.color`, `font.color_index`, `font.theme_color`, `font.tint`, `interior.color`, `interior.color_index`, `interior.theme_color`, `interior.tint`, `interior.pattern`, `interior.pattern_color`, `interior.pattern_color_index`, `borders.<edge>.<line_style, weight, color, color_index, theme_color or tint>` (edges `left`, `top`, `bottom`, `right`, `diagonal_down`, `diagonal_up`), `align.horizontal`, `align.vertical`, `align.wrap`, `align.orientation`, `align.indent`, `align.shrink`, `locked`, `formula_hidden`; `display` | reads the cell's own format, or with `display: true` the format Excel displays (number-format colors, conditional formats, table styles: `DisplayFormat`), every font style and border included (Mac: `display format`) | per cell, each property or its error, as the object model gives it: `true` or `false` for bold, italic, strikethrough, superscript, subscript, wrap, shrink, locked and formula hidden; colors as `r + 256 g + 65536 b`, color indexes and theme colors as numbers, tints from -1 to 1; underline, pattern, line style, weight and alignment as Excel's constants (`XlUnderlineStyle`, `XlPattern`, `XlLineStyle`, `XlBorderWeight`, `XlHAlign` and `XlVAlign`: line style 1 is continuous, weight 2 thin) |
 | `copy_text` | `range` | copies the range (`Range.Copy`) and reads the text Excel puts on the clipboard; the clipboard is restored after | the text |
 | `set_text` | `range` (one cell); `text`: rows of texts, assigned from that cell | sets each cell's `Formula2` to the text: the object model's assignment, not typing, so a formula is kept as written (a range formula is not given `@`); function names and separators are English | per cell `formula2`, `value2` (typed, below), `number_format` and `prefix` (`PrefixCharacter`), and `status`: `ok`, or **refused** with Excel's error when it does not accept the text |
 | `paste_text` | `range` (one cell); `text`, with tabs and line breaks (at most 262,144 characters, and an area of at most 10,000 cells) | puts the text on the clipboard, selects the cell and pastes outside edit mode (`Worksheet.Paste`); Excel decides how the text is split into cells. The clipboard's text is put back when the job ends | `landed` (the range Excel selected after the paste) and every cell the text could fill (as many rows as it has lines, as many columns as its line with the most tabs), each with the fields `set_text` gives |
-| `type_keys` | `range` (one cell, selected first); `text`: a list of typed strings (no tab or line break), keys (`{"key": "enter"}`, `"tab"`, `"alt_enter"`, `"f2"`) and pastes in edit mode (`{"paste": "..."}`, put on the clipboard and pasted with Ctrl+V), ending with Enter or Tab | real keystrokes into Excel's window, as a person types them; typing stops with an error when Excel's window is not in the foreground or a dialog of Excel's is open. Excel's AutoComplete and Formula AutoComplete (`EnableAutoComplete`, `DisplayFormulaAutoComplete`) are off for a job that types, and put back after. Windows only | per cell of the box from the start cell (a row per Enter, a column per Tab) the fields `set_text` gives, and the `MoveAfterReturnDirection` and AutoComplete settings in force |
+| `type_keys` | `range` (one cell, selected first); `text`: a list of typed strings (no tab or line break), keys (`{"key": "enter"}`, `{"key": "tab"}`, `{"key": "alt_enter"}`, `{"key": "f2"}`) and pastes in edit mode (`{"paste": "..."}`, put on the clipboard and pasted with Ctrl+V), ending with Enter or Tab | real keystrokes into Excel's window, as a person types them; typing stops with an error when Excel's window is not in the foreground or a dialog of Excel's is open. Excel's AutoComplete and Formula AutoComplete (`EnableAutoComplete`, `DisplayFormulaAutoComplete`) are off for a job that types, and put back after. Windows only | per cell of the box from the start cell (a row per Enter, a column per Tab) the fields `set_text` gives, and the `MoveAfterReturnDirection` and AutoComplete settings in force |
 | `set_size` | `columns` with `width` (Excel's character units) or `rows` with `height` (points) | sets column widths or row heights | the sizes Excel reports back |
 | `autofit` | `columns` | `AutoFit` on whole columns | the widths after |
 | `hide` | `columns` (such as `Sheet1!C:E`) or `rows` (such as `Sheet1!5:7`); `hidden`: `true` hides, `false` shows | sets `EntireColumn.Hidden` or `EntireRow.Hidden` | `Hidden` read back, `null` when Excel reports a mix |
-| `insert` | `range` (cells such as `Sheet1!C7:H7`, whole rows such as `Sheet1!7:7`, or whole columns such as `Sheet1!C:C`); `shift`: `down` or `right`, required unless the range is whole rows or columns (then ignored) | `Range.Insert` with `xlShiftDown` or `xlShiftToRight` (Mac: `insert into range`, `shift shift down` or `shift to right`) | none, or **refused** (below) |
-| `delete` | as for `insert`, with `shift`: `up` or `left` | `Range.Delete` with `xlShiftUp` or `xlShiftToLeft` (Mac: `delete range`, `shift shift up` or `shift to left`) | none, or **refused** |
+| `insert` | `range` (cells such as `Sheet1!C7:H7`, whole rows such as `Sheet1!7:7`, or whole columns such as `Sheet1!C:C`); `shift`: `down` or `right`, required unless the range is whole rows or columns (then ignored) | `Range.Insert` with `xlShiftDown` or `xlShiftToRight` (Mac: `insert into range`, with its `shift` parameter `shift down` or `shift to right`) | none, or **refused** (below) |
+| `delete` | as for `insert`, with `shift`: `up` or `left` | `Range.Delete` with `xlShiftUp` or `xlShiftToLeft` (Mac: `delete range`, with its `shift` parameter `shift up` or `shift to left`) | none, or **refused** |
 | `rename_sheet` | `sheet`; `name`, any text up to 255 characters (Excel decides which names it accepts) | sets `Worksheet.Name` (Mac: `set name of worksheet`) | the name Excel kept, or **refused** |
 | `delete_sheet` | `sheet` | `Worksheet.Delete`; alerts are off (`DisplayAlerts`), so no confirmation is asked (Mac: `delete worksheet`) | none, or **refused** |
 | `add_sheet` | `name`; `before` or `after` (a sheet's name; with neither, `Worksheets.Add` puts the sheet before the active one) | `Worksheets.Add` with `Before` or `After`, then the new sheet's `Name`; a name Excel does not accept is **refused**, and the sheet added for it is deleted again | the worksheets' names in order, or **refused** |
@@ -184,13 +184,18 @@ also records the SHA-256 of the manifest (`manifest_sha256`) and of each input f
 size in bytes (`inputs`, by file name, computed from the files the job received), and a
 `header`: the fields a capture's header copies (below).
 
-A structural edit (`insert`, `delete`, `rename_sheet`, `delete_sheet`) or a sheet or name change
-(`add_sheet`, `move_sheet`, `sheet_visibility`, `tab_color`, `defined_name`) for which Excel
-raises an error is the step's result: its status is `refused`, and its `error` gives the error's
-`number` (VBA's `Err.Number`) and `description` (`Err.Description`, Excel's message). The
-workbook's later steps still run, so a later `save_as` saves the workbook as Excel left it. A
-sheet, or a name to delete, that the workbook does not have is an `error`, which ends the
-workbook's steps, as any other error does.
+When Excel raises an error for a structural edit (`insert`, `delete`, `rename_sheet`,
+`delete_sheet`) or a sheet or name change (`add_sheet`, `move_sheet`, `sheet_visibility`,
+`tab_color`, `defined_name`), the error is the step's result: its status is `refused`, and its
+`error` gives the error's `number` (VBA's `Err.Number`) and `description` (`Err.Description`,
+Excel's message). A `format` step with a setting Excel refuses is `refused` too, with each refused
+setting in its `rejected` and the others applied. In both cases the workbook's later steps still
+run, so a later `save_as` saves the workbook as Excel left it. `set_text` records Excel's refusal
+per cell instead: a cell Excel does not accept is `refused`, with its error, and the step is
+`ok`. A refused `open` or `open_text` ends the workbook's steps, and with
+`"on_refused_open": "stop"` the rest of the job's workbooks too. A sheet, or a name to delete,
+that the workbook does not have is an `error`, which ends the workbook's steps, as any other
+error does.
 
 **Values** read with `value2` are typed: `{"t": "number", "repr": "0.1"}` (the exact double as its
 shortest text), `{"t": "text", "v": "…"}`, `{"t": "bool", "v": true}`, `{"t": "empty"}`, and
@@ -258,8 +263,8 @@ checksums, the machine's record). By kind of capture:
 | displayed text and widths | xlformat's number formats at set widths | `open`, `set_size` per width, `read` `text` and `column_width`, `copy_text` for the width-less form, `read_format` `font.color` with `display` | the step results |
 | window pictures | sheetpeek's fills at zoom 100 and 200 | `open`, `view`, `read` of cell geometry, `read_format` of displayed fills, `capture_window` per zoom and scrolled view | the pictures, by the package's measuring code (the pictures stay out of the repository) |
 | text files opened | [xlio](https://github.com/sheetmill/xlio)'s CSV fields | the `control` workbook, `open` of each CSV, `save_as` xlsx | the saved copies |
-| workbooks Excel builds | as Excel writes them: a pivot table; a slicer; a custom XML part; cell, column and row styles; hidden columns and rows; merged cells; sheets in order, with their visibility, tab colors and selection; defined names | `open`, `pivot_table`, `slicer`, `custom_xml`, `format`, `hide`, `merge`, `unmerge`, `add_sheet`, `move_sheet`, `sheet_visibility`, `tab_color`, `defined_name`, `select_sheets`, `save_as` xlsx | the saved copies |
-| text entered | what Excel stores for typed, assigned and pasted text | `open`, `type_keys`, `set_text`, `paste_text`, `save_as` xlsx | the step results and the saved copies |
+| workbooks Excel builds | xlio's cell formats, as Excel saves them (`style_apply`); in the same way: pivot tables; slicers; custom XML parts; column and row formats; hidden columns and rows; merged cells; sheets in order, with their visibility, tab colors and selection; defined names | `open`, `format` (or `pivot_table`, `slicer`, `custom_xml`, `hide`, `merge`, `unmerge`, `add_sheet`, `move_sheet`, `sheet_visibility`, `tab_color`, `defined_name`, `select_sheets`), `save_as` xlsx | the saved copies |
+| text entered | xlrecalc's formulas in Excel's file form (`formula_bar`); in the same way, what Excel stores for typed and pasted text | `open`, `type_keys`, `set_text`, `paste_text`, `save_as` xlsx | the step results and the saved copies |
 
 The manifest names inputs by file name only, and the generator recreates them; the header's
 `inputs` lets a reader confirm that the regenerated files are the ones the job opened.
@@ -294,7 +299,7 @@ The manifest names inputs by file name only, and the generator recreates them; t
     recorded as for the structural edits.
   - 2026-12-03: `type_keys` types into Excel with real keystrokes, `set_text` assigns text and
     `paste_text` pastes a text with tabs and line breaks, each with what Excel stored; `format`
-    and `read_format` take every format field (colors by index, theme and tint, patterns,
-    underline styles, superscript and subscript, shrinking, indents, rotation and hidden
-    formulas), and a refused setting is listed while the others still apply; and a job with a
-    failed step reports `error`, with `failed_steps`.
+    and `read_format` take every format field but gradient fills (colors by index, theme and
+    tint, patterns, underline styles, superscript and subscript, shrinking, indents, rotation and
+    hidden formulas), and a refused setting is listed while the others still apply; and a job with
+    a failed step reports `error`, with `failed_steps`.
