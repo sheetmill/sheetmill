@@ -96,7 +96,7 @@ the table, the Excel terms are those of Excel's object model on Windows (VBA); a
 | `copy_text` | `range`; `format`: `text` (the default) or `csv` | copies the range (`Range.Copy`) and reads what Excel puts on the clipboard: its plain text, or its `Csv` format, read in the machine's ANSI code page. The clipboard's text is put back when the job ends | the clipboard's formats (each one's id and name), and the text in the format asked for, with the code page it was read in (`encoding`) for `csv` |
 | `set_text` | `range` (one cell); `text`: rows of texts, assigned from that cell | sets each cell's `Formula2` to the text: the object model's assignment, not typing, so a formula is kept as written (a range formula is not given `@`); function names and separators are English | per cell `formula2`, `value2` (typed, below), `number_format` and `prefix` (`PrefixCharacter`), and `status`: `ok`, or **refused** with Excel's error when it does not accept the text |
 | `paste_text` | `range` (one cell); `text`, with tabs and line breaks (at most 262,144 characters, and an area of at most 10,000 cells) | puts the text on the clipboard, selects the cell and pastes outside edit mode (`Worksheet.Paste`); Excel decides how the text is split into cells. The clipboard's text is put back when the job ends | `landed` (the range Excel selected after the paste) and every cell the text could fill (as many rows as it has lines, as many columns as its line with the most tabs), each with the fields `set_text` gives |
-| `type_keys` | `range` (one cell, selected first); `text`: a list of typed strings (no tab or line break), keys (`{"key": "enter"}`, `{"key": "tab"}`, `{"key": "alt_enter"}`, `{"key": "f2"}`) and pastes in edit mode (`{"paste": "..."}`, put on the clipboard and pasted with Ctrl+V), ending with Enter or Tab; `alerts`: `true` to turn Excel's alerts (`DisplayAlerts`) on for the step (they are off for a job), so that Excel shows its prompts about an entry, as `open`'s `alerts` does for opening | real keystrokes into Excel's window, as a person types them; typing stops with an error when Excel's window is not in the foreground or a dialog of Excel's is open. After each Enter or Tab, each box Excel opens about the entry is pictured, read and declined as a person backs out, by No when its buttons are Yes and No, otherwise with Escape, and nothing more is typed; a box that does not close stops the job. When no box opens and Excel is still editing the cell 2 s later, Escape is pressed to leave the cell as it was, and nothing more is typed. Office's untitled tool windows that leave Excel's window enabled, such as its tips and callouts, are not dialogs: they are recorded in `result.json`'s `excel_tips` and typing goes on. Excel's AutoComplete and Formula AutoComplete (`EnableAutoComplete`, `DisplayFormulaAutoComplete`) are off for a job that types, and put back after. Windows only | per cell of the box from the start cell (a row per Enter, a column per Tab) the fields `set_text` gives; `accepted` (false when an entry was not stored); `not_accepted` when Excel kept editing an entry (`after_item`, the index of the Enter or Tab; `escapes`; `edit_mode_after_escape`); `dialogs` for each box (its `title`, `texts`, `buttons`, `default_button` and `focused_button` where Windows reports them, `picture`, `dismissed_by`: `no`, `escape` or none, `escapes`, and `after_item`), with `stopped_after_dialog`; `alerts`; and the `MoveAfterReturnDirection` and AutoComplete settings in force |
+| `type_keys` | `range` (one cell, selected first); `text`: a list of typed strings (no tab or line break), keys (`{"key": "enter"}`, `{"key": "tab"}`, `{"key": "alt_enter"}`, `{"key": "f2"}`) and pastes in edit mode (`{"paste": "..."}`, put on the clipboard and pasted with Ctrl+V), ending with Enter or Tab; `alerts`: `true` to turn Excel's alerts (`DisplayAlerts`) on for the step (they are off for a job), so that Excel shows its prompts about an entry, as `open`'s `alerts` does for opening | real keystrokes into Excel's window, as a person types them. Before each key, Excel's window must be in the foreground with no dialog of Excel's already open; otherwise typing stops with an error and the step's status is `error`. A dialog that an entry opens is different: after each Enter or Tab, each dialog Excel opens about the entry is pictured, read and declined as a person backs out, by No when its buttons are Yes and No, otherwise with Escape, nothing more is typed, and the step's status stays `ok` (with `accepted` false, its `dialogs` and `stopped_after_dialog`); a dialog that does not close stops the job, whose status is then `dialog`. When no dialog opens and Excel is still editing the cell 2 s later, Escape is pressed to leave the cell as it was, and nothing more is typed. Office's untitled tool windows that leave Excel's window enabled, such as its tips and callouts, are not dialogs: they are recorded in `result.json`'s `excel_tips` and typing goes on. Excel's AutoComplete and Formula AutoComplete (`EnableAutoComplete`, `DisplayFormulaAutoComplete`) are off for a job that types, and put back after. Windows only | per cell of the block from the start cell (a row per Enter, a column per Tab) the fields `set_text` gives; `accepted` (false when an entry was not stored); `not_accepted` when Excel kept editing an entry (`after_item`, the index of the Enter or Tab; `escapes`; `edit_mode_after_escape`); `dialogs` for each dialog (its `title`, `texts`, `buttons`, `default_button` and `focused_button` where Windows reports them, `picture`, `dismissed_by`: `no`, `escape` or none, `escapes`, and `after_item`; the last also `edit_mode_after_dialog`), with `stopped_after_dialog`; `alerts`; and the `MoveAfterReturnDirection` and AutoComplete settings in force |
 | `set_size` | `columns` with `width` (Excel's character units) or `rows` with `height` (points) | sets column widths or row heights | the sizes Excel reports back |
 | `autofit` | `columns` or `rows` (one of them) | `AutoFit` on whole columns or whole rows | the widths after, or the heights after (`heights`) |
 | `hide` | `columns` (such as `Sheet1!C:E`) or `rows` (such as `Sheet1!5:7`); `hidden`: `true` hides, `false` shows | sets `EntireColumn.Hidden` or `EntireRow.Hidden` | `Hidden` read back, `null` when Excel reports a mix |
@@ -128,7 +128,7 @@ the table, the Excel terms are those of Excel's object model on Windows (VBA); a
 
 **Which machine can run a job.** A job runs only on a machine whose Excel can perform every
 operation it uses. A job that uses an operation the machine's Excel lacks (on a Mac, `save_as`
-with `format: "html"`) is refused before Excel starts, with the operation named. The "Mac:"
+with `format: "html"`) is rejected before Excel starts, with the operation named. The "Mac:"
 notes say how to repeat a step by hand in Excel for Mac; they do not mean that every operation
 has been run there.
 
@@ -181,27 +181,32 @@ while a dialog of Excel's may be open.
   artifacts/    saved copies, PDFs, web pages, window pictures
 ```
 
-`result.json` holds the job's `status` (`ok` when every step ran, `refused` with its `problems`,
-`error`, `timeout`, `hung`; a step that failed makes it `error`, with `failed_steps` naming each,
-and a step Excel refused is a result that leaves it `ok`), whether Excel was left clean (every
+`result.json` holds the job's `status`: `ok` when every step ran (a step Excel refused is a
+result that leaves it `ok`); `rejected`, with its `problems`, for a manifest that is not valid,
+a job id already run, or an operation this machine's runner or Excel lacks; `refused`, with its
+`problems`, when a check before Excel starts fails; `error` when a step failed, with
+`failed_steps` naming each; `timeout` for a step or job past its limit (a hang: Excel is ended,
+and `hang` records what was found); `dialog` for a dialog of Excel's that did not close; and
+`memory` for an Excel past its memory limit. It also holds whether Excel was left clean (every
 workbook closed unsaved, settings restored, Excel quit: checked after cleanup), `notes`, and per
 workbook its open time and each step's status (`ok`, `refused`, `error`), seconds and result. It
 also records the SHA-256 of the manifest (`manifest_sha256`) and of each input file, with its
 size in bytes (`inputs`, by file name, computed from the files the job received), and a
 `header`: the fields a capture's header copies (below).
 
-**An Excel left running.** On Windows, before a job starts, an Excel that is already running is
-cleared, and `result.json`'s `leftovers_before` records it; after the job, an Excel still running
-is cleared the same way and recorded in `leftovers_after` (not for a job that needs a person,
-which leaves Excel to the person). For each Excel found (`pid_index`, its order, not its process
-number): its open `windows` and a `picture` of its window; its `boxes`, each read as `type_keys`
-reads a box and declined without changing anything (No for a Yes/No box, OK for a box with OK
-alone, otherwise Escape), with `pressed` and `dismissed_by`; then, with alerts off
+**An Excel running before or after a job.** On Windows, an Excel that is already running before
+a job starts has its dialogs declined, its workbooks closed without saving and is quit, and
+`result.json`'s `leftovers_before` records it; an Excel still running after the job is closed
+the same way and recorded in `leftovers_after` (not for a job that needs a person, which leaves
+Excel to the person). For each Excel found (`pid_index`, its order, not its process number): its
+open `windows` and a `picture` of its window; its open dialogs (`boxes`), each read as `type_keys`
+reads a dialog and declined without changing anything (No for a Yes/No dialog, OK for a dialog
+with OK alone, otherwise Escape), with `pressed` and `dismissed_by`; then, with alerts off
 (`DisplayAlerts`), its `workbooks` (each one's `name` and `saved`, the `Saved` flag) closed
 without saving (`Workbook.Close`), listed in `closed`, and Excel quit (`Application.Quit`,
 `quit`). An Excel that has not exited after a time is ended (`force_quit`), and `exited` says
 whether it is gone. `escape_to_excel` records an Escape sent to leave a cell in edit mode after a
-box, and `error` a close Excel did not answer.
+dialog, and `error` a close Excel did not answer.
 
 When Excel raises an error for a structural edit (`insert`, `delete`, `rename_sheet`,
 `delete_sheet`) or a sheet or name change (`add_sheet`, `move_sheet`, `sheet_visibility`,
@@ -282,8 +287,8 @@ checksums, the machine's record). By kind of capture:
 | displayed text and widths | xlformat's number formats at set widths | `open`, `set_size` per width, `read` `text` and `column_width`, `copy_text` for the width-less form, `read_format` `font.color` with `display` | the step results |
 | window pictures | sheetpeek's fills at zoom 100 and 200 | `open`, `view`, `read` of cell geometry, `read_format` of displayed fills, `capture_window` per zoom and scrolled view | the pictures, by the package's measuring code (the pictures stay out of the repository) |
 | text files opened | [xlio](https://github.com/sheetmill/xlio)'s CSV fields | the `control` workbook, `open` of each CSV, `save_as` xlsx | the saved copies |
-| workbooks Excel builds | xlio's cell formats, as Excel saves them (`style_apply`); in the same way: pivot tables; slicers; custom XML parts; notes and threaded comments; default column widths; column and row formats; hidden columns and rows; merged cells; sheets in order, with their visibility, tab colors and selection; defined names | `open`, `format` (or `pivot_table`, `slicer`, `custom_xml`, `hide`, `merge`, `unmerge`, `add_sheet`, `move_sheet`, `sheet_visibility`, `tab_color`, `standard_width`, `defined_name`, `select_sheets`, `add_note`, `add_threaded_comment`, `clear`), `save_as` xlsx | the saved copies |
-| text entered | xlrecalc's formulas in Excel's file form (`formula_bar`); in the same way, what Excel stores for typed and pasted text | `open`, `type_keys`, `set_text`, `paste_text`, `save_as` xlsx | the step results and the saved copies |
+| workbooks Excel builds | xlio's cell formats, as Excel saves them (its capture [`style_apply.tsv`](https://github.com/sheetmill/xlio/blob/cedff7709d84603ecd6418a6b568b62d509f310c/tests/captures/windows/style_apply.tsv)); in the same way: pivot tables; slicers; custom XML parts; notes and threaded comments; default column widths; column and row formats; hidden columns and rows; merged cells; sheets in order, with their visibility, tab colors and selection; defined names | `open`, `format` (or `pivot_table`, `slicer`, `custom_xml`, `hide`, `merge`, `unmerge`, `add_sheet`, `move_sheet`, `sheet_visibility`, `tab_color`, `standard_width`, `defined_name`, `select_sheets`, `add_note`, `add_threaded_comment`, `clear`), `save_as` xlsx | the saved copies |
+| text entered | xlrecalc's formulas, assigned and kept in Excel's file form (its capture [`formula_bar.tsv`](https://github.com/sheetmill/xlrecalc/blob/e49aaf3de8ef675a460bfed390becaa9ca54a301/tests/captures/windows/formula_bar.tsv)); in the same way, what Excel stores for typed and pasted text | `open`, `type_keys`, `set_text`, `paste_text`, `save_as` xlsx | the step results and the saved copies |
 
 The manifest names inputs by file name only, and the generator recreates them; the header's
 `inputs` lets a reader confirm that the regenerated files are the ones the job opened.
@@ -332,8 +337,9 @@ records only which of these properties a name came from.
     `add_note` and `add_threaded_comment` add a note or a threaded comment, each read back with its
     author; `copy_text` lists the clipboard's formats and can read Excel's CSV;
     `standard_width` sets a sheet's default column width; `type_keys` goes on past Office's tips,
-    records whether each entry was accepted and each box Excel opened, backs out of an entry
+    records whether each entry was accepted and each dialog Excel opened, backs out of an entry
     Excel keeps editing, and takes `alerts`; `autofit` fits whole rows; `clear` runs the Clear
     menu's commands; `defined_name` takes a `comment`; and `write`'s `paste_text` lines are
     checked as the `paste_text` operation's text is. On Windows, an Excel found running before or
-    after a job is cleared, and the result records it (`leftovers_before`, `leftovers_after`).
+    after a job has its workbooks closed unsaved and is quit, and the result records it
+    (`leftovers_before`, `leftovers_after`).
