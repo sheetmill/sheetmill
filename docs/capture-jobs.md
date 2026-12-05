@@ -87,8 +87,8 @@ the table, the Excel terms are those of Excel's object model on Windows (VBA); a
 | `open` | `alerts`: true turns Excel's alerts (`DisplayAlerts`) on for this open only (default false); `via`: `com` (the default: through Excel's object model) or `shell`; `repair`: `refuse` or `person`; `message` and `expect` for the person forms, as for `person` | `Workbooks.Open` with links not updated. `via: shell` opens the file as a double-click does; `repair: person` lets a person answer Excel's repair dialog | the workbook's name, or **refused** when the open fails |
 | `open_text` | `data_type`: `fixed_width` or `delimited`; `field_info`: for fixed width (where it is required), `[start, type]` pairs, the start counted in characters from 0; for delimited, `[column, type]` pairs, columns counted from 1; types `general`, `text`, `MDY`, `DMY`, `YMD`, `MYD`, `DYM`, `YDM`, `skip`, `EMD`; `origin`: `mac`, `windows`, `dos` or a code page number (65001 for UTF-8); `start_row`; for delimited, `delimiter`: `tab` (the default), `comma`, `semicolon`, `space` or one other character | `Workbooks.OpenText` with `DataType`, `FieldInfo` (the types as `XlColumnDataType` numbers), `Origin`, `StartRow` and the delimiter switches; an argument the step does not give is not passed, so it keeps Excel's default (Mac: `open text file`, with `data type`, `field info` and `origin`). Only as a workbook's first step, on a `.txt`, `.csv` or `.tsv` file; delimited text that needs column types is given a `.txt` name | the workbook's name, or **refused**, as for `open` |
 | `new_workbook` | none | `Workbooks.Add` | the workbook's name |
-| `app` | `get`: `version`, `build`, `build_number`, `standard_font`, `standard_font_size`, `calculation` | reads Excel's application settings: `build` is the full build, as in the header's `excel.build` (such as `16.0.19000.20000`; on Windows read from Office's installation, since the object model gives only the version and the build number), `build_number` is `Application.Build` (such as `19000`; Excel for Mac has none, and a job asking for it there is refused) | the values |
-| `workbook` | `get`/`set`: `date1904`, `saved` | the workbook's date system and saved flag | the values |
+| `app` | `get`: `version`, `build`, `build_number`, `standard_font`, `standard_font_size`, `calculation`, `user_name` | reads Excel's application settings (`user_name`: `Application.UserName`, the user name in Excel's options): `build` is the full build, as in the header's `excel.build` (such as `16.0.19000.20000`; on Windows read from Office's installation, since the object model gives only the version and the build number), `build_number` is `Application.Build` (such as `19000`; Excel for Mac has none, and a job asking for it there is refused) | the values |
+| `workbook` | `get`: `date1904`, `saved`, `author`, `last_author`; `set`: `date1904`, `saved` | the workbook's date system and saved flag (`Date1904`, `Saved`); its built-in `Author` and `Last author` document properties (`BuiltinDocumentProperties`), read only | the values |
 | `calculate` | `kind`: `normal`, `full`, `rebuild` | `Calculate`, `CalculateFull`, `CalculateFullRebuild` (Mac: `calculate`, `calculate full`, `calculate full rebuild`) | none |
 | `write` | `range` and one of `values` (rows of values), `formulas`, `formulas2` (rows of formula text), `paste_text` (lines without line breaks, checked as a text to paste is: "Inputs a job refuses") | sets `Value2`, `Formula` or `Formula2` (the dynamic-array form); `paste_text` puts the lines on the clipboard, one after another, and pastes them with `Worksheet.Paste` at the range's first cell. It differs from the `paste_text` operation, which pastes any text into the selected cell and reads back every cell the text could fill | per cell, whether it took; for `paste_text`, each line's cell in the range's first column, with its `formula2` and `ok`, or `unchanged` when the paste left it as it was |
 | `read` | `range`, `props` from `text`, `value2`, `formula`, `formula2`, `number_format`, `number_format_local`, `column_width`, `row_height`, `width`, `height`, `left`, `top` | reads each property; `text` is what the cell displays at its current width (`Range.Text`, one cell at a time) | a grid per property (values typed, below) |
@@ -190,6 +190,19 @@ also records the SHA-256 of the manifest (`manifest_sha256`) and of each input f
 size in bytes (`inputs`, by file name, computed from the files the job received), and a
 `header`: the fields a capture's header copies (below).
 
+**An Excel left running.** On Windows, before a job starts, an Excel that is already running is
+cleared, and `result.json`'s `leftovers_before` records it; after the job, an Excel still running
+is cleared the same way and recorded in `leftovers_after` (not for a job that needs a person,
+which leaves Excel to the person). For each Excel found (`pid_index`, its order, not its process
+number): its open `windows` and a `picture` of its window; its `boxes`, each read as `type_keys`
+reads a box and declined without changing anything (No for a Yes/No box, OK for a box with OK
+alone, otherwise Escape), with `pressed` and `dismissed_by`; then, with alerts off
+(`DisplayAlerts`), its `workbooks` (each one's `name` and `saved`, the `Saved` flag) closed
+without saving (`Workbook.Close`), listed in `closed`, and Excel quit (`Application.Quit`,
+`quit`). An Excel that has not exited after a time is ended (`force_quit`), and `exited` says
+whether it is gone. `escape_to_excel` records an Escape sent to leave a cell in edit mode after a
+box, and `error` a close Excel did not answer.
+
 When Excel raises an error for a structural edit (`insert`, `delete`, `rename_sheet`,
 `delete_sheet`) or a sheet or name change (`add_sheet`, `move_sheet`, `sheet_visibility`,
 `tab_color`, `standard_width`, `defined_name`), the error is the step's result: its status is
@@ -275,8 +288,11 @@ checksums, the machine's record). By kind of capture:
 The manifest names inputs by file name only, and the generator recreates them; the header's
 `inputs` lets a reader confirm that the regenerated files are the ones the job opened.
 
-`add_note` and `add_threaded_comment` return their author's name, a person's name. A package
-keeps it out of what it commits, as the header keeps out everything that identifies the machine.
+Some results are people's names: `app`'s `user_name` (`Application.UserName`), `workbook`'s
+`author` and `last_author` (`BuiltinDocumentProperties`), and the authors `add_note` and
+`add_threaded_comment` return (`Comment.Author`, `CommentThreaded.Author.Name`). A package keeps
+them out of what it commits, as the header keeps out everything that identifies the machine, and
+records only which of these properties a name came from.
 
 ## Versions
 
@@ -312,10 +328,12 @@ keeps it out of what it commits, as the header keeps out everything that identif
     tint, patterns, underline styles, superscript and subscript, shrinking, indents, rotation and
     hidden formulas), and a refused setting is listed while the others still apply; and a job with
     a failed step reports `error`, with `failed_steps`.
-  - 2026-12-04: `add_note` and `add_threaded_comment` add a note or a threaded comment, each read
-    back with its author; `copy_text` lists the clipboard's formats and can read Excel's CSV;
+  - 2026-12-04: `app` reads `user_name`, and `workbook` reads `author` and `last_author`;
+    `add_note` and `add_threaded_comment` add a note or a threaded comment, each read back with its
+    author; `copy_text` lists the clipboard's formats and can read Excel's CSV;
     `standard_width` sets a sheet's default column width; `type_keys` goes on past Office's tips,
     records whether each entry was accepted and each box Excel opened, backs out of an entry
     Excel keeps editing, and takes `alerts`; `autofit` fits whole rows; `clear` runs the Clear
     menu's commands; `defined_name` takes a `comment`; and `write`'s `paste_text` lines are
-    checked as the `paste_text` operation's text is.
+    checked as the `paste_text` operation's text is. On Windows, an Excel found running before or
+    after a job is cleared, and the result records it (`leftovers_before`, `leftovers_after`).
