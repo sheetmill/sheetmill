@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `sheetmosaic` (0.10 or later within 0.x), which renders workbooks as HTML, Markdown and
+  terminal text; it was published as `sheetpeek` up to 0.9.0.
+- `xlcraft` (0.1 or later within 0.x), which edits existing xlsx files as Excel makes the same
+  edits, with formula results recomputed.
+
+### Changed
+- `xlformat` 0.15 or later within 0.x is required (was 0.2), and `xlrecalc` 0.16 or later
+  within 0.x (was 0.1).
+- The `rich` extra installs `sheetmosaic[rich]`.
+
+### Removed
+- `sheetpeek`, replaced by `sheetmosaic`.
+
 ## [0.3.0] - 2026-11-03
 
 ### Added

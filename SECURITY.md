@@ -7,11 +7,13 @@ problem in the repository of the package that holds the code, through that repos
 vulnerability reporting:
 
 - [xlformat](https://github.com/sheetmill/xlformat): Excel number formats.
-- [sheetpeek](https://github.com/sheetmill/sheetpeek): rendering workbooks as HTML, Markdown and
-  terminal text.
 - [xlrecalc](https://github.com/sheetmill/xlrecalc): recalculating workbooks.
-- [xlio](https://github.com/sheetmill/xlio): the reader sheetpeek and xlrecalc share, which comes
-  in through them; it reads xlsx and CSV files, including untrusted ones.
+- [sheetmosaic](https://github.com/sheetmill/sheetmosaic): rendering workbooks as HTML, Markdown
+  and terminal text.
+- [xlcraft](https://github.com/sheetmill/xlcraft): editing xlsx files.
+- [xlio](https://github.com/sheetmill/xlio): the reader and writer xlrecalc, sheetmosaic and
+  xlcraft share, which comes in through them; it reads xlsx and CSV files, including untrusted
+  ones.
 
 Report here only a problem with the sheetmill package itself: its packaging or the dependency
 ranges it declares.

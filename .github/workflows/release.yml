@@ -2,7 +2,7 @@
 # workflow; the tag must match `__version__`. The workflow first requires a successful run of
 # the CI workflow on the tagged commit, pushed to main (it does not run CI again), checks the
 # tag against the package version, builds once, publishes to TestPyPI, installs that release
-# from TestPyPI with the packages it names, renders a small workbook with sheetpeek and
+# from TestPyPI with the packages it names, renders a small workbook with sheetmosaic and
 # recalculates one with xlrecalc, then publishes the same files to PyPI.
 #
 # Publishing uses trusted publishing (OpenID Connect), so no token is stored. Configure on
@@ -94,7 +94,7 @@ jobs:
           uv pip install -p /tmp/env openpyxl
           SHEETMILL_VERSION="${version}" /tmp/env/bin/python -I - <<'PY'
           import os, pathlib, tempfile
-          import openpyxl, sheetmill, sheetpeek, xlformat, xlrecalc
+          import openpyxl, sheetmill, sheetmosaic, xlcraft, xlformat, xlrecalc
           assert sheetmill.__version__ == os.environ["SHEETMILL_VERSION"]
           assert xlformat.format_value(1234.5, "#,##0.00") == "1,234.50"
           path = pathlib.Path(tempfile.mkdtemp()) / "check.xlsx"
@@ -102,7 +102,7 @@ jobs:
           wb.active["A1"] = 1234.5
           wb.active["A1"].number_format = "#,##0.00"
           wb.save(path)
-          text = sheetpeek.render(path, "text")
+          text = sheetmosaic.render(path, "text")
           assert text == "1,234.50\n", repr(text)
           path = pathlib.Path(tempfile.mkdtemp()) / "recalc.xlsx"
           wb = openpyxl.Workbook()
@@ -112,7 +112,7 @@ jobs:
           xlrecalc.recalculate(path)
           value = openpyxl.load_workbook(path, data_only=True).active["B1"].value
           assert value == 42, repr(value)
-          print(sheetmill.__version__, xlformat.__version__, sheetpeek.__version__, xlrecalc.__version__)
+          print(sheetmill.__version__, xlformat.__version__, xlrecalc.__version__, sheetmosaic.__version__, xlcraft.__version__)
           print(text, value)
           PY
 

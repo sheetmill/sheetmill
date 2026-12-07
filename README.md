@@ -7,19 +7,23 @@ files. It contains no code of its own; each package is imported under its own na
 pip install sheetmill
 ```
 
-That installs three packages:
+That installs four packages:
 
 - [xlformat](https://github.com/sheetmill/xlformat): applies Excel number formats to values and
   returns the text Excel displays ([PyPI](https://pypi.org/project/xlformat/),
   [documentation](https://xlformat.readthedocs.io)).
-- [sheetpeek](https://github.com/sheetmill/sheetpeek): renders workbooks as HTML, Markdown and
-  terminal text, showing what Excel shows ([PyPI](https://pypi.org/project/sheetpeek/),
-  [documentation](https://sheetpeek.readthedocs.io)).
 - [xlrecalc](https://github.com/sheetmill/xlrecalc): recalculates Excel workbooks in pure Python
   and writes the results back as cached values ([PyPI](https://pypi.org/project/xlrecalc/),
   [documentation](https://xlrecalc.readthedocs.io)).
+- [sheetmosaic](https://github.com/sheetmill/sheetmosaic): renders workbooks as HTML, Markdown
+  and terminal text, showing what Excel shows; published as `sheetpeek` up to 0.9.0
+  ([PyPI](https://pypi.org/project/sheetmosaic/),
+  [documentation](https://sheetmosaic.readthedocs.io)).
+- [xlcraft](https://github.com/sheetmill/xlcraft): edits existing xlsx files as Excel makes the
+  same edits, losing nothing, with formula results recomputed
+  ([PyPI](https://pypi.org/project/xlcraft/), [documentation](https://xlcraft.readthedocs.io)).
 
-For sheetpeek's styled terminal output, which uses [rich](https://pypi.org/project/rich/),
+For sheetmosaic's styled terminal output, which uses [rich](https://pypi.org/project/rich/),
 install the `rich` extra:
 
 ```bash

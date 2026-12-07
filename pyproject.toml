@@ -12,9 +12,10 @@ license-files = ["LICENSE"]
 authors = [{ name = "Ethan Post" }]
 requires-python = ">=3.11"
 dependencies = [
-  "xlformat>=0.2,<1",
-  "sheetpeek>=0.1,<1",
-  "xlrecalc>=0.1,<1",
+  "xlformat>=0.15,<1",
+  "xlrecalc>=0.16,<1",
+  "sheetmosaic>=0.10,<1",
+  "xlcraft>=0.1,<1",
 ]
 keywords = ["excel", "xlsx", "openpyxl", "spreadsheet"]
 classifiers = [
@@ -31,8 +32,8 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-# Styled terminal output from sheetpeek.
-rich = ["sheetpeek[rich]"]
+# Styled terminal output from sheetmosaic.
+rich = ["sheetmosaic[rich]"]
 
 [project.urls]
 Homepage = "https://github.com/sheetmill/sheetmill"
