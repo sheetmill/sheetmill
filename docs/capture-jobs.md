@@ -13,9 +13,9 @@ read them before running one. The manifest committed beside a capture is the com
 was done to Excel to produce it, so anyone can read it and repeat it by hand in Excel, or with a
 driver of their own, and compare what they get.
 
-The program that runs jobs and drives Excel is not published. This page and the manifests
-committed beside each capture are the record of what it does: every operation it can perform is
-described here, and a manifest can ask for nothing else.
+The program that runs jobs and drives Excel, the runner, is not published. This page and the
+manifests committed beside each capture are the record of what it does: every operation it can
+perform is described here, and a manifest can ask for nothing else.
 
 This page describes the format: the job folder, the manifest, each operation and its effect in
 Excel's terms, the result files, and the facts recorded about the machine a job ran on.
@@ -36,22 +36,22 @@ files are workbooks and text files (`.xlsx`, `.xltx`, `.csv`, `.tsv` or `.txt`) 
 by the package's own code, which is committed beside the manifest; regenerating them gives the same
 files.
 
-**Inputs a job refuses**, so that what Excel does cannot depend on anything but the files: macro
-workbooks (`.xlsm`, `.xls`, or any package holding a VBA project), packages with external links,
-data connections, query tables or embedded objects, formulas that reach outside the machine or run
-code (`WEBSERVICE`, `IMAGE`, `RTD`, `CALL`, `REGISTER`, `EXEC`, `STOCKHISTORY`, `PY`), references to
-other workbooks, and DDE forms (a `|` outside a string literal in a formula, in workbooks and in
-text files alike). A job that carries any of these is `rejected` before Excel starts. The formulas a
-manifest carries itself (`write`'s formulas, `defined_name`'s `refers_to`, and any text `set_text`,
-`paste_text`, `type_keys` or `press_keys` enters that Excel could read as a formula, a paste in
-`type_keys` as part of its cell's text) are checked the same way. A text to paste (`paste_text`'s,
-`write`'s `paste_text` lines, or a paste in `press_keys`) rejects the job when one of those
-functions appears anywhere in it, and each of its fields (as tabs and line breaks split it, quotes
-taken off) that Excel could read as a formula is checked. Excel opens every file with macros
-disabled and with links not updated. A picture rejects the job when its first bytes are not its
-format's signature. An SVG rejects it when it is not well-formed XML (UTF-8, or UTF-16 with a byte
-order mark) of at most 20 MiB with an `svg` root, and also when it holds a DTD or an entity, an
-`xml-stylesheet` instruction, a `script` or `foreignObject` element, an `href` (in any namespace)
+**Inputs a job may not carry**, so that what Excel does cannot depend on anything but the files:
+macro workbooks (`.xlsm`, `.xls`, or any package holding a VBA project), packages with external
+links, data connections, query tables or embedded objects, formulas that reach outside the machine
+or run code (`WEBSERVICE`, `IMAGE`, `RTD`, `CALL`, `REGISTER`, `EXEC`, `STOCKHISTORY`, `PY`),
+references to other workbooks, and DDE forms (a `|` outside a string literal in a formula, in
+workbooks and in text files alike). A job that carries any of these is `rejected` before Excel
+starts. The formulas a manifest carries itself (`write`'s formulas, `defined_name`'s `refers_to`,
+and any text `set_text`, `paste_text`, `type_keys` or `press_keys` enters that Excel could read as a
+formula, a paste in `type_keys` as part of its cell's text) are checked the same way. A text to
+paste (`paste_text`'s, `write`'s `paste_text` lines, or a paste in `press_keys`) rejects the job
+when one of those functions appears anywhere in it, and each of its fields (as tabs and line breaks
+split it, quotes taken off) that Excel could read as a formula is checked. Excel opens every file
+with macros disabled and with links not updated. A picture rejects the job when its first bytes are
+not its format's signature. An SVG rejects it when it is not well-formed XML (UTF-8, or UTF-16 with
+a byte order mark) of at most 20 MiB with an `svg` root, and also when it holds a DTD or an entity,
+an `xml-stylesheet` instruction, a `script` or `foreignObject` element, an `href` (in any namespace)
 other than `#id` or a PNG, JPEG, GIF or WebP held in it as `data:`, a `url(...)` other than those,
 or `@import`. `press_keys` types the path of a file only through `input_path`, which names one of
 the job's input files; see `press_keys`.
@@ -106,7 +106,7 @@ the table, the Excel terms are those of Excel's object model on Windows (VBA); a
 | `app` | `get`: `version`, `build`, `build_number`, `standard_font`, `standard_font_size`, `calculation`, `user_name` | reads Excel's application settings (`user_name`: `Application.UserName`, the user name in Excel's options): `build` is the full build, as in the header's `excel.build` (such as `16.0.19000.20000`; on Windows read from Office's installation, since the object model gives only the version and the build number), `build_number` is `Application.Build` (such as `19000`; Excel for Mac has none, and a job asking for it there is `rejected`) | the values |
 | `workbook` | `get`: `date1904`, `saved`, `author`, `last_author`; `set`: `date1904`, `saved` | the workbook's date system and saved flag (`Date1904`, `Saved`); its built-in `Author` and `Last author` document properties (`BuiltinDocumentProperties`), read only | the values |
 | `calculate` | `kind`: `normal`, `full`, `rebuild` | `Calculate`, `CalculateFull`, `CalculateFullRebuild` (Mac: `calculate`, `calculate full`, `calculate full rebuild`) | none |
-| `write` | `range` and one of `values` (rows of values), `formulas`, `formulas2` (rows of formula text), `paste_text` (lines without line breaks, checked as a text to paste is: "Inputs a job refuses") | sets `Value2`, `Formula` or `Formula2` (the dynamic-array form); `paste_text` puts the lines on the clipboard, one after another, and pastes them with `Worksheet.Paste` at the range's first cell. It differs from the `paste_text` operation, which pastes any text into the selected cell and reads back every cell the text could fill | per cell, whether it took; for `paste_text`, each line's cell in the range's first column, with its `formula2` and `ok`, or `unchanged` when the paste left it as it was |
+| `write` | `range` and one of `values` (rows of values), `formulas`, `formulas2` (rows of formula text), `paste_text` (lines without line breaks, checked as a text to paste is: "Inputs a job may not carry") | sets `Value2`, `Formula` or `Formula2` (the dynamic-array form); `paste_text` puts the lines on the clipboard, one after another, and pastes them with `Worksheet.Paste` at the range's first cell. It differs from the `paste_text` operation, which pastes any text into the selected cell and reads back every cell the text could fill | per cell, whether it took; for `paste_text`, each line's cell in the range's first column, with its `formula2` and `ok`, or `unchanged` when the paste left it as it was |
 | `read` | `range`, `props` from `text`, `value2`, `formula`, `formula2`, `number_format`, `number_format_local`, `column_width`, `row_height`, `width`, `height`, `left`, `top` | reads each property; `text` is what the cell displays at its current width (`Range.Text`, one cell at a time) | a grid per property (values typed, below) |
 | `read_format` | `range`; `props` from `font.name`, `font.size`, `font.bold`, `font.italic`, `font.underline`, `font.strikethrough`, `font.superscript`, `font.subscript`, `font.color`, `font.color_index`, `font.theme_color`, `font.tint`, `interior.color`, `interior.color_index`, `interior.theme_color`, `interior.tint`, `interior.pattern`, `interior.pattern_color`, `interior.pattern_color_index`, `borders.<edge>.<line_style, weight, color, color_index, theme_color or tint>` (edges `left`, `top`, `bottom`, `right`, `diagonal_down`, `diagonal_up`), `align.horizontal`, `align.vertical`, `align.wrap`, `align.orientation`, `align.indent`, `align.shrink`, `locked`, `formula_hidden`; `display` | reads the cell's own format, or with `display: true` the format Excel displays (number-format colors, conditional formats, table styles: `DisplayFormat`), every font style and border included (Mac: `display format`) | per cell, each property or its error, as the object model gives it: `true` or `false` for bold, italic, strikethrough, superscript, subscript, wrap, shrink, locked and formula hidden; colors as `r + 256 g + 65536 b`, color indexes and theme colors as numbers, tints from -1 to 1; underline, pattern, line style, weight and alignment as Excel's constants (`XlUnderlineStyle`, `XlPattern`, `XlLineStyle`, `XlBorderWeight`, `XlHAlign` and `XlVAlign`: line style 1 is continuous, weight 2 thin) |
 | `copy_text` | `range`; `format`: `text` (the default) or `csv` | copies the range (`Range.Copy`) and reads what Excel puts on the clipboard: its plain text, or its `Csv` format, read in the machine's ANSI code page. The clipboard's text is put back when the job ends | the clipboard's formats (each one's id and name), and the text in the format asked for, with the code page it was read in (`encoding`) for `csv` |
@@ -129,7 +129,7 @@ the table, the Excel terms are those of Excel's object model on Windows (VBA); a
 | `sheet_visibility` | `sheet`; `visibility`: `visible`, `hidden` or `very_hidden` | sets `Worksheet.Visible` (`xlSheetVisible`, `xlSheetHidden`, `xlSheetVeryHidden`) | the visibility read back, or **refused** |
 | `tab_color` | `sheet`; `color`, as for `format`, or `null` for none | sets `Tab.Color`, or `Tab.ColorIndex` to `xlColorIndexNone` | the color read back (`null` for none), or **refused** |
 | `standard_width` | `sheet`; `width`, in characters of the standard font, from 0 to 255 | sets `Worksheet.StandardWidth`, the sheet's default column width | `standard_width` as Excel keeps it, and the width before (`before`), or **refused** |
-| `defined_name` | `name`; `sheet` for a sheet-level name (without it, the workbook's); `refers_to`, a formula such as `=Sheet1!$A$1` or `=0.05`, checked as the input files' formulas are ("Inputs a job refuses"), or `delete: true`; with `refers_to`, `comment`, the name's comment (at most 255 characters) | `Names.Add` (`Workbook.Names` or `Worksheet.Names`) with the name and `RefersTo`, then `Name.Comment`; or `Name.Delete` | the name and `RefersTo` as Excel keeps them, its `comment`, and the earlier `RefersTo` when the name existed (`before`); none for a delete; or **refused** |
+| `defined_name` | `name`; `sheet` for a sheet-level name (without it, the workbook's); `refers_to`, a formula such as `=Sheet1!$A$1` or `=0.05`, checked as the input files' formulas are ("Inputs a job may not carry"), or `delete: true`; with `refers_to`, `comment`, the name's comment (at most 255 characters) | `Names.Add` (`Workbook.Names` or `Worksheet.Names`) with the name and `RefersTo`, then `Name.Comment`; or `Name.Delete` | the name and `RefersTo` as Excel keeps them, its `comment`, and the earlier `RefersTo` when the name existed (`before`); none for a delete; or **refused** |
 | `select_sheets` | `sheets`: a list of sheet names | activates the workbook and selects the sheets together (`Worksheets(Array(...)).Select`) | the selected sheets read back |
 | `pivot_table` | `source` (a range with its header row); `destination` (one cell, on a sheet the workbook has); optional `name`; fields by their header text in `rows`, `columns` and `filters` (each field in one of them); `values`, a list of `{"field", "function"}` with `function` one of `sum`, `count`, `average`, `max`, `min` | `PivotCaches.Create` from the source with version 6, then `CreatePivotTable` at the destination; each field's `Orientation`; `AddDataField` and the data field's `Function` | the table's name, sheet, range (`TableRange2`, with the filter area), version, and its row, column, filter and value fields as Excel lists them |
 | `slicer` | `pivot` (a pivot table's name), `field`, `sheet` | `SlicerCaches.Add2` for the pivot table's field, then `Slicers.Add` on the sheet | the slicer cache's and the slicer's names |
@@ -208,18 +208,23 @@ while a dialog of Excel's may be open.
   artifacts/    saved copies, PDFs, web pages, window pictures
 ```
 
-`result.json` holds the job's `status`: `ok` when every step ran (a step Excel refused is a
-result that leaves it `ok`); `rejected`, with its `problems`, for a manifest that is not valid,
+`result.json` holds the job's `status`: `ok` when every step ran (a step Excel refused is a result
+that leaves it `ok`); `rejected`, with its `problems`, when the job itself is not accepted: a
+manifest that is not valid, an input file the format does not accept ("Inputs a job may not carry"),
 a job id already run, or an operation this machine's runner or Excel lacks; `refused`, with its
-`problems`, when a check before Excel starts fails; `error` when a step failed, with
-`failed_steps` naming each; `timeout` for a step or job past its limit (a hang: Excel is ended,
-and `hang` records what was found); `dialog` for a dialog of Excel's that did not close; and
-`memory` for an Excel past its memory limit. It also holds whether Excel was left clean (every
-workbook closed unsaved, settings restored, Excel quit: checked after cleanup), `notes`, and per
-workbook its open time and each step's status (`ok`, `refused`, `error`), seconds and result. It
-also records the SHA-256 of the manifest (`manifest_sha256`) and of each input file, with its
-size in bytes (`inputs`, by file name, computed from the files the job received), and a
-`header`: the fields a capture's header copies (below).
+`problems`, when the machine does not meet the job's needs: its Excel build or edition, its screen's
+size or DPI, its text smoothing or Excel's macro and DDE settings differ from what the job or the
+machine expects, an Excel still running could not be closed, the desktop is not the signed-in
+user's, a job that uses the clipboard finds the machine in use, or, once Excel has started, its
+maximized window differs from the expected geometry; `error` when a step failed, with `failed_steps`
+naming each; `timeout` for a step or job past its limit (a hang: Excel is ended, and `hang` records
+what was found); `dialog` for a dialog of Excel's that did not close; and `memory` for an Excel past
+its memory limit. It also holds whether Excel was left clean (every workbook closed unsaved,
+settings restored, Excel quit: checked after cleanup), `notes`, and per workbook its open time and
+each step's status (`ok`, `refused`, `error`), seconds and result. It also records the SHA-256 of
+the manifest (`manifest_sha256`) and of each input file, with its size in bytes (`inputs`, by file
+name, computed from the files the job received), and a `header`: the fields a capture's header
+copies (below).
 
 **An Excel running before or after a job.** On Windows, an Excel that is already running before
 a job starts has its dialogs declined, its workbooks closed without saving and is quit, and
@@ -395,6 +400,7 @@ package's repository.
     before; both go through the object model, and Excel's refusal is the step's result.
   - 2026-12-06: `add_picture` takes `left` and `top`, the picture's position in points on the
     sheet, so that a picture can be placed anywhere, not only at a cell's top-left corner.
-  - 2026-12-07: the opening says what a job can and cannot do, `press_keys` and `type_keys`
-    included; a job the runner stops before Excel starts is named by its status, `rejected`, and
-    the two `paste_text` forms are told apart in both places. No manifest changes.
+  - 2026-12-07: the statuses a job gets before Excel starts are stated as the runner records
+    them, `rejected` for a manifest or input the format does not accept and `refused` for a
+    machine that does not meet the job's needs; and a job that uses `press_keys` is only as safe
+    as its keys.
