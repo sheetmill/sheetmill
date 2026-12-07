@@ -15,4 +15,4 @@ Installing ``sheetmill`` installs:
 output. This package contains no code of its own.
 """
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"

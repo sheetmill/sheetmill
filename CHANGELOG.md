@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-07
+
 ### Added
 - `sheetmosaic` (0.10 or later within 0.x), which renders workbooks as HTML, Markdown and
   terminal text; it was published as `sheetpeek` up to 0.9.0.
@@ -43,7 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - The `sheetmill` package, which installs `xlformat` 0.1 or later within 0.x.
 
-[Unreleased]: https://github.com/sheetmill/sheetmill/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/sheetmill/sheetmill/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/sheetmill/sheetmill/releases/tag/v0.4.0
 [0.3.0]: https://github.com/sheetmill/sheetmill/releases/tag/v0.3.0
 [0.2.0]: https://github.com/sheetmill/sheetmill/releases/tag/v0.2.0
 [0.1.0]: https://github.com/sheetmill/sheetmill/releases/tag/v0.1.0
