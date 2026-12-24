@@ -28,7 +28,7 @@ run, and some of it is recorded only in the run's `result.json`, which stays wit
 job: a published capture does not show, for example, whether its run clicked.
 
 The program that runs jobs and drives Excel, the runner, is not published. This page and the
-manifests committed beside each capture are the record of what it does: every operation it can
+manifests committed beside each capture are the record of what it can do: every operation it can
 perform is described here, and a manifest can ask for nothing else.
 
 This page describes the format: the job folder, the manifest, each operation and its effect in
@@ -132,6 +132,8 @@ the path of a file only through `input_path`, which names one of the job's input
 | `workbooks` | run in order; each opens one file (or makes a new workbook) and runs its steps; every workbook is closed **without saving** at the end of its steps |
 | `on_refused_open` | `record` (default: note the refusal, go on) or `stop` |
 | `control` | optional: a workbook opened before and after the others; a file's open or refusal counts only between two controls that opened |
+| `region` | optional, Windows only (a Mac rejects the job): `de-DE`, `es-ES` or `es-MX`; the job runs under the regional settings Windows holds for that region (below). Without it, and without `regional_settings`, the job runs under the machine's stock settings, en-US |
+| `regional_settings` | optional, Windows only: single settings over the region, or over en-US without one, each named as the value of `HKCU\Control Panel\International` it sets (`sDecimal`, `sShortDate`, `iCurrency`, and any other value of that key), or `Calendars\TwoDigitYearMax\1`, the value in which Windows keeps the last year of its two-digit-year window; each given as a text of at most 80 characters (below) |
 | `addins` | optional, Windows only (a Mac rejects the job): a list of Excel's own add-ins the job loads, by the title Excel lists them under. Only `Euro Currency Tools` (for `EUROCONVERT`) is accepted. A job that has `addins` and opens any workbook by the shell (`open` with `via: shell`) is `rejected`. When the runner starts Excel, whether or not the job has this field, that add-in, if Excel lists it, is checked, by its file's name and folder, to be the one Office installs, then installed if the job names it and turned off if not (`AddIn.Installed`); at the end it is put back as it was found. When the file is not the one Office installs, or the job names an add-in Excel does not list, no workbook is opened and the job's status is `error`. A named add-in is loaded with its code: macros follow Excel's Trust Center settings for that one load and are disabled again at once for every file opened after it, while the add-in stays installed, its code loaded, until the job ends |
 | `needs_person` | `true` when a step waits for a person (below) |
 | `audit` | `true` for the stricter settling check of window captures (below) |
@@ -153,7 +155,7 @@ named values follow the table.
 
 | op | arguments | what is done in Excel | result |
 |---|---|---|---|
-| `open` | `alerts`: true turns Excel's alerts (`DisplayAlerts`) on for this open only (default false); `via`: `com` (the default: through Excel's object model) or `shell`; `repair`: `refuse` or `person`; `message` and `expect` for the person forms, as for `person` | `Workbooks.Open` with links not updated. `via: shell` opens the file as a double-click does; `repair: person` lets a person answer Excel's repair dialog | the workbook's name, or **refused** when the open fails |
+| `open` | `alerts`: true turns Excel's alerts (`DisplayAlerts`) on for this open only (default false); `local`: true passes `Local` to `Workbooks.Open`, so that a text file is read by the job's regional settings, as a person's open reads it (default false; Windows only; it has no effect with `via: shell`); `via`: `com` (the default: through Excel's object model) or `shell`; `repair`: `refuse` or `person`; `message` and `expect` for the person forms, as for `person` | `Workbooks.Open` with links not updated. `via: shell` opens the file as a double-click does; `repair: person` lets a person answer Excel's repair dialog | the workbook's name, or **refused** when the open fails |
 | `open_text` | `data_type`: `fixed_width` or `delimited`; `field_info`: for fixed width (where it is required), `[start, type]` pairs, the start counted in characters from 0; for delimited, `[column, type]` pairs, columns counted from 1; types `general`, `text`, `MDY`, `DMY`, `YMD`, `MYD`, `DYM`, `YDM`, `skip`, `EMD`; `origin`: `mac`, `windows`, `dos` or a code page number (65001 for UTF-8); `start_row`; for delimited, `delimiter`: `tab` (the default), `comma`, `semicolon`, `space` or one other character | `Workbooks.OpenText` with `DataType`, `FieldInfo` (the types as `XlColumnDataType` numbers), `Origin`, `StartRow` and the delimiter switches; an argument the step does not give is not passed, so it keeps Excel's default (Mac: `open text file`, with `data type`, `field info` and `origin`). Only as a workbook's first step, on a `.txt`, `.csv` or `.tsv` file; delimited text that needs column types is given a `.txt` name | the workbook's name, or **refused**, as for `open` |
 | `new_workbook` | none | `Workbooks.Add` | the workbook's name |
 | `app` | `get`: `version`, `build`, `build_number`, `standard_font`, `standard_font_size`, `calculation`, `user_name`, `smartart_layouts` | reads Excel's application settings (`user_name`: `Application.UserName`, the user name in Excel's options): `build` is the full build, as in the header's `excel.build` (such as `16.0.19000.20000`; on Windows read from Office's installation, since the object model gives only the version and the build number), `build_number` is `Application.Build` (such as `19000`; Excel for Mac has none, and a job asking for it there is `rejected`); `smartart_layouts` lists `Application.SmartArtLayouts`, each layout's `id`, `name` and `category` | the values |
@@ -192,7 +194,7 @@ named values follow the table.
 | `slicer` | `pivot` (a pivot table's name), `field`, `sheet`; optional `style`, the name of a style the workbook has, built in or added (a name it lacks makes the step fail; case is ignored) | `SlicerCaches.Add2` for the pivot table's field, then `Slicers.Add` on the sheet, and the style set as `Slicer.Style` | the slicer cache's and the slicer's names (`cache`, `name`) and its `sheet`, and with a style, `style`, read back |
 | `slicer_select` | `cache`, a slicer cache's name (as `slicer` returns it; case is ignored); `selected`, a list of item names, or `clear`: `true` | the named items' `SlicerItem.Selected` set to true, then every other item's to false; or `SlicerCache.ClearManualFilter`; a cache or an item the workbook lacks makes the step fail. Windows only | `cache`, `items` (a count), the items Excel keeps `selected`, and `filter_cleared`; or **refused** |
 | `connect_slicer` | `slicer`, a slicer's name, as the `slicer` operation's result gives it (`name`), found on any sheet of the workbook, ignoring case; `sheet` and `pivot`, the sheet and the name of the pivot table to connect (ignoring case) | the slicer's cache found through the slicer, then `SlicerCache.PivotTables.AddPivotTable` with that pivot table; a slicer, sheet or pivot table the workbook lacks makes the step fail. Windows only, since Excel for Mac's scripting has no slicer cache | the cache's `name`, and `pivot_tables`: every pivot table the cache filters after the step, each its `sheet` and `name`; or **refused**, with Excel's error |
-| `timeline` | `pivot`, as for `refresh_pivot`; `field` (a date field); `sheet`; optional `start` and `end`, together, as ISO dates such as `2026-01-31`; optional `style`, as for `slicer` | `SlicerCaches.Add2` with `xlTimeline`, `Slicers.Add` on the sheet, the style set as `Slicer.Style`, then `TimelineState.SetFilterDateRange`, with date values, then, if no filter is set, with the dates as month/day/year texts. Windows only | the timeline's `cache` and `name`, its `sheet`, `start` and `end` as Excel kept them, `filter_type` (an `XlPivotFilterType` number), `set_as` (`dates` or `texts`, the form given last) and `filter_cleared`, and with a style, `style`, read back; or **refused** |
+| `timeline` | `pivot`, as for `refresh_pivot`; `field` (a date field); `sheet`; optional `start` and `end`, together, as ISO dates such as `2026-01-31`; optional `style`, as for `slicer` | `SlicerCaches.Add2` with `xlTimeline`, `Slicers.Add` on the sheet, the style set as `Slicer.Style`, then `TimelineState.SetFilterDateRange`, with date values, then, if no filter is set, with the dates as month/day/year texts (in a job with regional settings, as the ISO dates themselves); when Excel then holds other dates than the step gave, the step fails. Windows only | the timeline's `cache` and `name`, its `sheet`, `start` and `end` as Excel kept them, `filter_type` (an `XlPivotFilterType` number), `set_as` (`dates` or `texts`, the form given last) and `filter_cleared`, and with a style, `style`, read back; or **refused** |
 | `format` | `range`: cells, whole columns (such as `Sheet1!C:C`) or whole rows (such as `Sheet1!5:5`); any of: `number_format`; `font` with `name`, `bold`, `italic`, `size`, `underline` (`XlUnderlineStyle`: none, single, double, single and double accounting), `strikethrough`, `superscript`, `subscript`; `interior` with `pattern` (`XlPattern`, no gradient), `pattern_color` or `pattern_color_index`; `borders` by edge (`left`, `top`, `bottom`, `right`, `diagonal_down`, `diagonal_up`), each with `line_style` and `weight`; for the font, the interior and each edge, one of `color` (`r + 256 g + 65536 b`), `color_index` (the palette's 1 to 56, -4105 automatic, -4142 none) and `theme_color` (`XlThemeColor`, 1 to 12), with `tint` (-1 to 1, `TintAndShade`); `align` with `horizontal`, `vertical`, `wrap`, `shrink`, `indent` (0 to 250) and `orientation` (degrees from -90 to 90, or -4166, `xlVertical`); `locked`; `formula_hidden`. Names and value forms are `read_format`'s, so a format written can be read back | sets only what the step names, in this order whatever order the step gives: `NumberFormat`; the font's `Name`, `Bold`, `Italic`, `Size`, `Underline`, `Strikethrough`, `Superscript`, `Subscript`, then its color and `TintAndShade`; the interior's color and `TintAndShade`, its pattern color, then `Pattern`; each edge in the order above: `LineStyle`, `Weight`, color, `TintAndShade`; `HorizontalAlignment`, `VerticalAlignment`, `WrapText`, `ShrinkToFit`, `IndentLevel`, `Orientation`; `Locked`; `FormulaHidden`. Borders are the range's own edges (`Range.Borders`): on several cells, `top` goes on the top row only | the settings applied, in that order, and in `rejected` each setting Excel refused, with its error `number` and `description`; a step with a refused setting is **refused**, and the others are still applied |
 | `style` | `range` (cells or whole lines); `name`, a cell style's name | `Range.Style`. Windows only | `range`, and the `style` the range's first cell has after; or **refused** |
 | `merge` | `range` (cells) | `Range.Merge`; alerts are off (`DisplayAlerts`), so Excel asks nothing about the values the merge covers | `merged` (`MergeCells` read back), `area` (the merge area of the range's first cell), and `changed`: each cell whose value differs after the merge, with its value before and after, typed as for `read` |
@@ -224,7 +226,7 @@ named values follow the table.
 | `add_data_validation` | `range` (cells or whole lines); `type`: `any`, `whole`, `decimal`, `list`, `date`, `time`, `text_length` or `custom`; `operator`, as for `cell_value`, where the type takes one (between when not given); `formula1`, and `formula2` for between and not between (a list's values as text such as `Open,Closed`, or a reference); `alert_style`: `stop`, `warning` or `information`; `ignore_blank`; `in_cell_dropdown`; `input_title` and `error_title` (at most 32 characters); `input_message` (at most 255); `error_message` (at most 225); `show_input`; `show_error`. Formulas are checked as the input files' formulas are | the range's top-left cell selected first; `Range.Validation.Add` with the type, alert style, operator and formulas, then the properties the step gives; a validation the range already has is not removed first | the validation's `type`, `alert_style`, `operator` (where the type takes one), `formula1` and `formula2`, and each of the properties above, as Excel kept them, or **refused** |
 | `add_picture` | `file`, one of the job's input pictures; `range` (one cell, whose top-left corner places the picture where `left` or `top` is not given); optional `left` and `top` in points on the sheet (0 to 169,000; by default the cell's own `Left` and `Top`), `width` and `height` in points (0.1 to 169,000); `compress`: `"default"`, `true` or `false` | `Worksheet.Shapes.AddPicture2` with the picture's path in the job folder, `LinkToFile` false and `SaveWithDocument` true (the picture is embedded, never linked), `left` and `top`, or the cell's `Left` and `Top` for one not given, the width and height given (-1 for one not given) and `Compress` (`msoPictureCompressDocDefault`, `msoPictureCompressTrue` or `msoPictureCompressFalse`). The picture is placed over the cells; no operation places a picture in a cell. Windows only | the shape's `name`, `id`, `left`, `top`, `width` and `height`, its `top_left_cell` and `bottom_right_cell`, and its `placement` (`XlPlacement`), as Excel kept them, or **refused** |
 | `chart_axis` | `sheet` and `chart`, the name of a chart on that sheet (ignoring case); `axis`: `category` or `value`; optional `group`: `primary` (the default) or `secondary`; one or more of `minimum_scale`, `maximum_scale` (numbers), `major_unit`, `minor_unit` (numbers above 0), `reverse_plot_order` (`true` or `false`), `category_type` (`automatic`, `category` or `time`) and `number_format` (the tick labels', at most 255 characters) | `Chart.Axes(type, group)` of the chart's `ChartObject`, then each setting given, in the order the step gives them: `MinimumScale`, `MaximumScale`, `MajorUnit`, `MinorUnit`, `ReversePlotOrder`, `CategoryType` (`xlAutomaticScale`, `xlCategoryScale`, `xlTimeScale`) and `TickLabels.NumberFormat`; no `...IsAuto` property is set. A setting Excel refuses is listed while the others still apply; a sheet or chart the workbook lacks makes the step fail. Windows only | `sheet`, `chart`, `axis`, `group`; `applied`, the settings that took, in order; `values`, every one of the seven the axis has, read back after the step (`category_type` by the step's names), with `minimum_scale_is_auto`, `maximum_scale_is_auto`, `major_unit_is_auto` and `minor_unit_is_auto` where it has those; with a refused setting, `rejected` (each `field`, Excel's `number` and `description`) and the status **refused**; or **refused** for a chart without that axis |
-| `read_chart` | `sheet`, and `chart`, the name of a chart on that sheet (a `ChartObject`, ignoring case); without `chart`, `sheet` names a chart sheet, and its chart is read; optional `max_points`, the most points read in the step over all series (1 to 10,000; 1,000 when not given) | each part of the chart read through the object model: the `ChartArea`, the `PlotArea`, the chart's title and legend and each legend entry, each axis `Chart.Axes(type, group)` gives (types category, value and series; groups primary and secondary), each axis's tick labels and title, and each series' points and their data labels, each by its `Left`, `Top`, `Width` and `Height` (and the plot area's `InsideLeft`, `InsideTop`, `InsideWidth` and `InsideHeight`), with the fonts' `Name` and `Size`, the axes' `MinimumScale`, `MaximumScale`, `MajorUnit`, `MinorUnit` and `TickLabelSpacing` with their `...IsAuto`, and the tick labels' `Orientation`. Nothing is selected, activated or set; a sheet or chart the workbook lacks makes the step fail. Windows only | every number as Excel gives it, unrounded: places, sizes and font sizes in points, an axis's scale and units in the axis's own units, its tick label spacing as a count of categories, and angles in degrees: `sheet`, `chart`; `chart_area` (`left`, `top`, `width`, `height`); `plot_area` (the same, and `inside_left`, `inside_top`, `inside_width`, `inside_height`); `title` (its box and `font`: `name`, `size`) when the chart has one; `legend` (its box, `font` and `entries`, each a box) when it has one; `axes`, one for each axis the chart has, each with its `type` (`category`, `value` or `series`), `group` (`primary` or `secondary`) and box; for a value axis, or a category axis that has a scale, `minimum_scale`, `maximum_scale`, `major_unit` and `minor_unit`, each with its `_is_auto`; for the others, `tick_label_spacing` and `tick_label_spacing_is_auto`; `tick_labels` (`orientation`: `automatic`, `horizontal`, `vertical`, `upward`, `downward` or an angle in degrees; `font`) unless the axis shows none; and `title` (its box and `font`) when it has one; `series`, each its `name` and `points`, each a box, with its `data_label`'s box when it has one; `points_read` and `points_capped` (whether `max_points` stopped the reading); and `refused`, only when Excel refused to give a property, each its `part`, `property`, `number` and `description` (the rest is still read, and the step is `ok`) |
+| `read_chart` | `sheet`, and `chart`, the name of a chart on that sheet (a `ChartObject`, ignoring case); without `chart`, `sheet` names a chart sheet, and its chart is read; optional `max_points`, the most points read in the step over all series (1 to 10,000; 1,000 when not given) | each part of the chart read through the object model: the `ChartArea`, the `PlotArea`, the chart's title and legend and each legend entry, each axis `Chart.Axes(type, group)` gives (types category, value and series; groups primary and secondary), each axis's tick labels and title, and each series' points and their data labels, each by its `Left`, `Top`, `Width` and `Height` (and the plot area's `InsideLeft`, `InsideTop`, `InsideWidth` and `InsideHeight`), with the fonts' `Name` and `Size`, the axes' `MinimumScale`, `MaximumScale`, `MajorUnit`, `MinorUnit` and `TickLabelSpacing` with their `...IsAuto`, and the tick labels' `Orientation`. Nothing is selected, activated or set; a sheet or chart the workbook lacks makes the step fail. Windows only | every number as Excel gives it, unrounded (places, sizes and font sizes in points, an axis's scale and units in the axis's own units, its tick label spacing as a count of categories, and angles in degrees): `sheet`, `chart`; `chart_area` (`left`, `top`, `width`, `height`); `plot_area` (the same, and `inside_left`, `inside_top`, `inside_width`, `inside_height`); `title` (its box and `font`: `name`, `size`) when the chart has one; `legend` (its box, `font` and `entries`, each a box) when it has one; `axes`, one for each axis the chart has, each with its `type` (`category`, `value` or `series`), `group` (`primary` or `secondary`) and box; for a value axis, or a category axis that has a scale, `minimum_scale`, `maximum_scale`, `major_unit` and `minor_unit`, each with its `_is_auto`; for the others, `tick_label_spacing` and `tick_label_spacing_is_auto`; `tick_labels` (`orientation`: `automatic`, `horizontal`, `vertical`, `upward`, `downward` or an angle in degrees; `font`) unless the axis shows none; and `title` (its box and `font`) when it has one; `series`, each its `name` and `points`, each a box, with its `data_label`'s box when it has one; `points_read` and `points_capped` (whether `max_points` stopped the reading); and `refused`, only when Excel refused to give a property, each its `part`, `property`, `number` and `description` (the rest is still read, and the step is `ok`) |
 | `add_smartart` | `layout`, a SmartArt layout's id (`urn:microsoft.com/office/officeart/...`), as `app`'s `smartart_layouts` lists them; `range`, one cell, whose top-left corner places the diagram where `left` or `top` is not given; optional `left` and `top` in points (0 to 169,000), and `width` and `height` in points (1 to 169,000; the two go together, Excel's own size without them); `nodes`, the top-level nodes, each a text or `{"text", "nodes"}` for a node with children (at most 200 nodes, 8 levels, 1,000 characters a text) | `Worksheet.Shapes.AddSmartArt` with the layout found by its id; the layout's sample nodes are deleted down to the first, which takes the first text; later top-level nodes come from `SmartArt.Nodes.Add`, a node's first child from `AddNode` below it and each next sibling from `AddNode` after the one before; each text is set as `TextFrame2.TextRange.Text`; a layout Excel lacks makes the step fail. Windows only | the shape's `name`, `left`, `top`, `width` and `height`; the `layout`'s `id`, `name` and `category`; and `nodes`, every node in Excel's order with its `level` and `text`, as Excel kept them; or **refused** |
 | `view` | `sheet`, `zoom` (10 to 400), `select`, `scroll_row`, `scroll_column` | activates the sheet, sets the zoom first, then the selection and the top-left visible cell | the zoom, the visible range and the window's bounds |
 | `capture_window` | `name` (a `.png`), `stable` (default true: wait until the window has settled, below; false: one shot at once), `regions` (`tabs`) | a picture of Excel's window, taken once the window has settled (below) | the picture, its size, the pixels per point and how it settled |
@@ -236,7 +238,8 @@ named values follow the table.
 **Pivot filter types.** `pivot_filter`'s `type` is the name of one of Excel's `XlPivotFilterType`
 constants without its `xl`, in lowercase with underscores (`top_count` is `xlTopCount`). A value is
 text (1 to 255 characters) or a number; a date is an ISO date such as `2026-01-31`, given to Excel
-as a month/day/year text.
+as a month/day/year text, or, in a job with regional settings ("Regional settings", below), as the
+ISO date itself. When Excel then holds other dates than the step gave, the step fails.
 
 | `type` | arguments |
 |---|---|
@@ -372,6 +375,63 @@ after any update of Excel or the operating system, and after a near miss.
 at the machine; the job declares it in advance (`needs_person: true`), and nothing is sent to Excel
 while a dialog of Excel's may be open.
 
+## Regional settings
+
+A job can run under another region's settings: `region` names the region, and `regional_settings`
+changes single settings over it, or over the machine's stock en-US without one. Both are Windows'
+form; a Mac rejects a job that has either. Only the values named change: Windows' own dialog also
+rewrites the short date's order and separator (`iDate`, `sDate`) when the short date changes, so a
+job that wants them changed names them too. A region's values are those Windows itself holds for it.
+`Calendars\TwoDigitYearMax\1` is a value the machine's stock settings do not have; it is made for
+the job and removed after it. The language of Windows and of Excel stays English, and Windows' code
+page stays 1252.
+
+Before every job, with regional settings or without, the runner compares every value of the key with
+the machine's stock values, and refuses the job when one differs. For a job with regional settings
+it then writes the values while no Excel runs (a job finding an Excel running is refused), runs the
+job, compares the values again, and puts every value back, comparing each, before it claims another
+job. A job whose values changed while it ran, or whose values could not all be put back, is an
+`error`. When Excel starts, and again at the end, the runner reads Excel's own
+`Application.International` and compares eight of its values (the country, the decimal, thousands
+and list separators, the date and time separators, the currency symbol and the date order) with the
+values the job runs under: with a whole region, a difference refuses the job; with single settings
+it is recorded instead (`excel_differs`), since what Excel took is then what a capture measures.
+
+Every call the runner makes into Excel's object model carries the English language id, in every job,
+so a formula, a number format or a date in text that an operation gives Excel means the same under
+every region. What a person does in Excel's window is read by the region. The operations fall on
+either side as this table says; what a job gives a row read by the region is written in the region's
+own form (under de-DE, `1,5` and `=SUM(1,5;2)`), and is still checked as "Inputs a job may not
+carry" says.
+
+| operation | its text is read |
+|---|---|
+| `type_keys`, `press_keys` (typed texts and pastes) | by the region, as a person's entry |
+| `write` (`values`, `formulas`, `formulas2`), `set_text` | in English |
+| `paste_text` (`Worksheet.Paste`) | in English, unlike a person's paste, which `press_keys` with a paste gives |
+| `format`'s `number_format`, `read`'s `number_format` | in English; `read`'s `number_format_local` gives the region's form |
+| `replace` | by the region |
+| `autofilter`'s `criteria1` and `criteria2` | in English |
+| `autofilter`'s `values` | as the cells show them, so by the region |
+| `add_data_validation`'s and `add_conditional_format`'s `formula1` and `formula2` | by the region |
+| `defined_name`'s `refers_to` | by the region |
+| `pivot_filter` and `timeline` dates | as ISO dates in every region (see "Pivot filter types") |
+| `pivot_filter` numbers | as numbers, the same in every region |
+| `open` of a `.csv` | in English; with `local`, by the region, as a person's open |
+| `open_text` | numbers by the region, dates in English |
+| `save_as` with `format: "csv"` | written in English |
+| `copy_text` | as the cells show them, so by the region |
+
+**What a capture shows.** A capture's header holds `region` for a job with regional settings (none
+for one without): its `name` (the region, or none), the `regional_settings` the job gave, `values`
+(every value of the key as the job ran), `excel` (Excel's `Application.International` whole, at the
+job's `start` and `end`) and `excel_differs` (each of the eight values where Excel reported
+something other than the value set). The header's `environment.locale` is read under the job's
+settings. `result.json` alone holds the rest: `region`'s `restored` (whether every value was put
+back and found so), `international` (Excel's `Application.International` when it started, in every
+job), and `region_left_set`, when a runner that stopped during an earlier job had left regional
+settings in place and they were put back before this one.
+
 ## Results
 
 ```
@@ -441,6 +501,19 @@ reply to, or a name to delete, that the workbook does not have, and a SmartArt l
 does not have, is an `error`, which ends the workbook's steps, as any other error does. A step
 during which Excel's process ended, without the runner ending it, is an `error`, never `refused`,
 whatever Excel's last error said; the workbook's later steps do not run.
+
+**A busy Excel.** On Windows, a call into Excel's object model that Excel does not take because it
+is busy (the error `0x80010001`, "Call was rejected by callee", or `0x8001010A`) did not run, so the
+runner makes it again: after 0.05 s, then after waits that grow to 1 s each, until Excel takes it,
+for at most 30 s in a step (5 s in `type_keys` and `press_keys`, and never more than a quarter of
+the step's time limit) and at most 5 s at the job's start, in its cleanup and for an Excel found
+running; past that, the first error stands. No other failure is repeated, since a call that failed
+otherwise may have run. Within a job, before each repeat the runner checks, as it does before each
+key, that no dialog of Excel's may be open, so nothing is sent while one may be. The checks whether
+Excel is still editing a cell take its first answer. A step that met a busy Excel has `busy` in its
+record: `calls` (the calls Excel did not take at first), `retries` (the repeats) and `seconds` (the
+time they took); `result.json`'s own `busy` adds them up over the job, with `steps`, how many steps
+met one. Neither is there when Excel took every call, and a capture's header does not carry either.
 
 **What `press_keys` waits for.** A `press_keys` step that waited (see its row) records each wait in
 its result's `key_tips`, in order: the `item` (its index in `keys`) and its `keys` (the text, the
@@ -557,8 +630,10 @@ out of a package's repository.
 
 ## Versions
 
-- **1** (2026-11-21): the first version. None of the changes below changes manifests, which keep
-  `"schema": 1`.
+- **1** (2026-11-21): the first version. None of the changes below changes what a committed manifest
+  asks for, and manifests keep `"schema": 1`. A few reject what the version before accepted
+  (`read`'s `display`, `addins` with a workbook opened by the shell); no committed manifest uses
+  either.
   - 2026-11-21, corrected before any committed capture used it: `requires.edition` is checked
     rather than only recorded; the `app` operation's `build` is the full build; and
     `requires.excel_build_min` gives one minimum per platform, keyed `windows` and `macos` (a
@@ -660,3 +735,10 @@ out of a package's repository.
     chart's area when that tab does not show; it records the waits (`key_tips`, `reselected`,
     `key_tips_missed`, `ribbon_waits_missed`); and a box about updating links is declined by Don't
     Update.
+  - 2026-12-24: a job can run under a region's settings (`region`) and single regional settings
+    (`regional_settings`), Windows only, each value put back after the job and the region recorded
+    in the header (`region`); every call into Excel's object model is made in English, so that an
+    operation's text means the same in every region, and the page says which operations' texts are
+    read by the region instead; `open` takes `local`; date filters and timelines are given ISO dates
+    under regional settings and fail when Excel holds other dates; and a call a busy Excel did not
+    take is made again, the step recording it (`busy`).
