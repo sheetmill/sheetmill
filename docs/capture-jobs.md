@@ -230,8 +230,8 @@ named values follow the table.
 | `add_smartart` | `layout`, a SmartArt layout's id (`urn:microsoft.com/office/officeart/...`), as `app`'s `smartart_layouts` lists them; `range`, one cell, whose top-left corner places the diagram where `left` or `top` is not given; optional `left` and `top` in points (0 to 169,000), and `width` and `height` in points (1 to 169,000; the two go together, Excel's own size without them); `nodes`, the top-level nodes, each a text or `{"text", "nodes"}` for a node with children (at most 200 nodes, 8 levels, 1,000 characters a text) | `Worksheet.Shapes.AddSmartArt` with the layout found by its id; the layout's sample nodes are deleted down to the first, which takes the first text; later top-level nodes come from `SmartArt.Nodes.Add`, a node's first child from `AddNode` below it and each next sibling from `AddNode` after the one before; each text is set as `TextFrame2.TextRange.Text`; a layout Excel lacks makes the step fail. Windows only | the shape's `name`, `left`, `top`, `width` and `height`; the `layout`'s `id`, `name` and `category`; and `nodes`, every node in Excel's order with its `level` and `text`, as Excel kept them; or **refused** |
 | `view` | `sheet`, `zoom` (10 to 400), `select`, `scroll_row`, `scroll_column` | activates the sheet, sets the zoom first, then the selection and the top-left visible cell | the zoom, the visible range and the window's bounds |
 | `capture_window` | `name` (a `.png`), `stable` (default true: wait until the window has settled, below; false: one shot at once), `regions` (`tabs`) | a picture of Excel's window, taken once the window has settled (below) | the picture, its size, the pixels per point and how it settled |
-| `save_as` | `name`, `format`: `xlsx`, `csv`, `pdf`, `html`, `web_archive` | saves a copy (`SaveAs`; PDF: `ExportAsFixedFormat`); the open workbook takes the copy's name, as in Excel (Mac: `save as`; `web_archive` is Excel for Mac's `HTML file format`, a single web archive file; Excel for Mac has no equivalent of `html`, a page with a folder of files) | the file, kept with the results |
-| `reopen` | `name`, an `.xlsx` this job saved with `save_as` | the workbook closed without saving, and the saved copy opened in its place (`Workbooks.Open`, macros disabled, links not updated), for the steps after it; a copy the job did not save makes the step fail. Windows only | the workbook's `name` and the `file`; or **refused** |
+| `save_as` | `name`, `format`: `xlsx`, `xlsb`, `xls`, `csv`, `pdf`, `html`, `web_archive` | saves a copy (`SaveAs`; PDF: `ExportAsFixedFormat`); `xlsb` is Excel's binary workbook and `xls` the Excel 97-2003 format, both Windows only; alerts are off, so Excel asks nothing about what an `.xls` cannot hold, and it is dropped; the open workbook takes the copy's name, as in Excel (Mac: `save as`; `web_archive` is Excel for Mac's `HTML file format`, a single web archive file; Excel for Mac has no equivalent of `html`, a page with a folder of files) | the file, kept with the results; for `xls` also `check_compatibility`, the workbook's `CheckCompatibility` before the save |
+| `reopen` | `name`, an `.xlsx`, `.xlsb` or `.xls` this job saved with `save_as` | the workbook closed without saving, and the saved copy opened in its place (`Workbooks.Open`, macros disabled, links not updated), for the steps after it; a copy the job did not save makes the step fail. Windows only | the workbook's `name` and the `file`; or **refused** |
 | `person` | `message` (what the person is asked to do), `expect` (what they will see and how to answer it) | nothing: the job waits until the person at the machine says they are done | the person's note |
 | `close` | `save`: false | closes the workbook without saving | none |
 
@@ -330,10 +330,10 @@ timelines, `timeline_selection_label`, `timeline_time_level`, `timeline_period_l
 `timeline_selected_time_block_space`. A kind and its other name count as the same kind.
 
 **Which machine can run a job.** A job runs only on a machine whose Excel can perform every
-operation it uses. A job that uses an operation the machine's Excel lacks (on a Mac, `save_as`
-with `format: "html"`) is rejected before Excel starts, with the operation named. The "Mac:"
-notes say how to repeat a step by hand in Excel for Mac; they do not mean that every operation
-has been run there.
+operation it uses. A job that uses an operation the machine's Excel lacks (on a Mac, `save_as` with
+`format: "html"`, `"xlsb"` or `"xls"`) is rejected before Excel starts, with the operation named.
+The "Mac:" notes say how to repeat a step by hand in Excel for Mac; they do not mean that every
+operation has been run there.
 
 A job that names `requires.edition` runs only on a machine whose Excel is that edition, and is
 refused before Excel starts otherwise. The edition decides which functions Excel has, so a job
@@ -742,3 +742,6 @@ out of a package's repository.
     read by the region instead; `open` takes `local`; date filters and timelines are given ISO dates
     under regional settings and fail when Excel holds other dates; and a call a busy Excel did not
     take is made again, the step recording it (`busy`).
+  - 2026-12-25: `save_as` takes `xlsb` (Excel's binary workbook) and `xls` (Excel 97-2003), Windows
+    only, and `reopen` takes such a copy; saving as `xls` records the workbook's
+    `CheckCompatibility` (`check_compatibility`).
