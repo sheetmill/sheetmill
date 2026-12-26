@@ -9,23 +9,27 @@ connections or data Excel fetches, functions on a list of those that reach outsi
 code, read files, evaluate text as a formula or ask a person, Excel 4.0 functions in defined names,
 and paths and URLs written out in formulas. A formula that builds a path from pieces, or uses a
 function the checks do not name, is not refused for it, so read a job's formulas before running it.
-Two things go further. A job may name in `addins` an add-in of Excel's own from a fixed list (today
-one, Euro Currency Tools), which is loaded with its code. And `press_keys` (and, within one cell,
-`type_keys`) sends keys as a person would press them; `press_keys` also clicks the mouse, at most
-once for each wait in which a selected chart's ribbon tabs do not show, on a point it aims at that
-chart's own area, to select the chart again (see its row). The checks below allow only a fixed list
-of keys, so the shortcuts to Excel's macro dialog and editor can't be sent, and they refuse outside
-paths in dialogs and functions that reach outside; but a key sequence can still reach parts of Excel
-that do those things, such as the ribbon and Backstage, and with `alerts` on it can answer the
-questions Excel asks before it acts. A job that uses `press_keys` is only as safe as its keys: read
-them before running one. Besides what a job asks for, the runner fetches Office's cloud fonts on
-Windows before the first workbook opens (see "A capture's header"). The manifest committed beside a
-capture lists every operation done to Excel to produce it, so anyone can read it and repeat it by
-hand in Excel, or with a driver of their own, and compare what they get. What the runner does on its
-own during a run, as this page describes it (pressing Escape to leave a cell still being edited,
-declining a dialog, closing an Excel that was already running, `press_keys`' click), depends on the
-run, and some of it is recorded only in the run's `result.json`, which stays with whoever ran the
-job: a published capture does not show, for example, whether its run clicked.
+Some things go further. A job may name in `addins` an add-in of Excel's own from a fixed list (today
+one, Euro Currency Tools), which is loaded with its code. A job's `region` and `regional_settings`
+change the regional settings of the Windows account that runs it, for the length of the job, and the
+account's other programs read them too; the runner puts them back and compares them after the job,
+and if it stops midway, when it next starts or before its next job, whichever comes first ("Regional
+settings", below). And `press_keys` (and, within one cell, `type_keys`) sends keys as a person would
+press them; `press_keys` also clicks the mouse, at most once for each wait in which a selected
+chart's ribbon tabs do not show, on a point it aims at that chart's own area, to select the chart
+again (see its row). The checks below allow only a fixed list of keys, so the shortcuts to Excel's
+macro dialog and editor can't be sent, and they refuse outside paths in dialogs and functions that
+reach outside; but a key sequence can still reach parts of Excel that do those things, such as the
+ribbon and Backstage, and with `alerts` on it can answer the questions Excel asks before it acts. A
+job that uses `press_keys` is only as safe as its keys: read them before running one. Besides what a
+job asks for, the runner fetches Office's cloud fonts on Windows before the first workbook opens
+(see "A capture's header"). The manifest committed beside a capture lists every operation done to
+Excel to produce it, so anyone can read it and repeat it by hand in Excel, or with a driver of their
+own, and compare what they get. What the runner does on its own during a run, as this page describes
+it (pressing Escape to leave a cell still being edited, declining a dialog, closing an Excel that
+was already running, `press_keys`' click), depends on the run, and some of it is recorded only in
+the run's `result.json`, which stays with whoever ran the job: a published capture does not show,
+for example, whether its run clicked.
 
 The program that runs jobs and drives Excel, the runner, is not published. This page and the
 manifests committed beside each capture are the record of what it can do: every operation it can
@@ -388,10 +392,13 @@ page stays 1252.
 
 Before every job, with regional settings or without, the runner compares every value of the key with
 the machine's stock values, and refuses the job when one differs. For a job with regional settings
-it then writes the values while no Excel runs (a job finding an Excel running is refused), runs the
-job, compares the values again, and puts every value back, comparing each, before it claims another
-job. A job whose values changed while it ran, or whose values could not all be put back, is an
-`error`. When Excel starts, and again at the end, the runner reads Excel's own
+it then writes the values while no Excel runs: an Excel found running before a job is closed first,
+as "An Excel running before or after a job" says, and the job is refused when one still runs after
+that. It runs the job, compares the values again, and puts every value back, comparing each, before
+it claims another job. A job whose values changed while it ran, or whose values could not all be put
+back, is an `error`. A runner that stops while a job's values are set puts them back when it next
+starts, or before its next job, whichever comes first; only the second is recorded, in that job's
+`region_left_set`. When Excel starts, and again at the end, the runner reads Excel's own
 `Application.International` and compares eight of its values (the country, the decimal, thousands
 and list separators, the date and time separators, the currency symbol and the date order) with the
 values the job runs under: with a whole region, a difference refuses the job; with single settings
@@ -428,9 +435,10 @@ for one without): its `name` (the region, or none), the `regional_settings` the 
 job's `start` and `end`) and `excel_differs` (each of the eight values where Excel reported
 something other than the value set). The header's `environment.locale` is read under the job's
 settings. `result.json` alone holds the rest: `region`'s `restored` (whether every value was put
-back and found so), `international` (Excel's `Application.International` when it started, in every
-job), and `region_left_set`, when a runner that stopped during an earlier job had left regional
-settings in place and they were put back before this one.
+back and found so), `international` (the whole of Excel's `Application.International` when it
+started, in every job; for a job without regional settings no other record holds all of it, and the
+header's `excel` has three of its values), and `region_left_set`, when a runner that stopped during
+an earlier job had left regional settings in place and they were put back before this one.
 
 ## Results
 
@@ -448,17 +456,22 @@ a job id already run, or an operation this machine's runner or Excel lacks; `ref
 `problems`, when the machine does not meet the job's needs: its Excel build or edition, its screen's
 size or DPI, its text smoothing or Excel's macro and DDE settings differ from what the job or the
 machine expects, an Excel still running could not be closed, the desktop is not the signed-in
-user's, a job that uses the clipboard finds the machine in use, or, once Excel has started, its
-maximized window differs from the expected geometry; `error` when a step failed, with `failed_steps`
-naming each; `timeout` for a step or job past its limit (a hang: Excel is ended, and `hang` records
-what was found); `dialog` for a dialog of Excel's that did not close; and `memory` for an Excel past
-its memory limit. It also holds whether Excel was left clean (every workbook closed unsaved,
-settings restored, Excel quit: checked after cleanup), `notes`, and per workbook its open time and
-each step's status (`ok`, `refused`, `error`), seconds and result. What `press_keys`' `picture`
-items and its `alerts` record is also listed by step for the whole job, in `press_keys_pictures` and
-`press_keys_boxes`, which keep it when a step fails. It also records the SHA-256 of the manifest
-(`manifest_sha256`) and of each input file, with its size in bytes (`inputs`, by file name, computed
-from the files the job received), and a `header`: the fields a capture's header copies (below).
+user's, a job that uses the clipboard finds the machine in use, the machine's regional values differ
+from its stock ones (in any job), an Excel still runs, after the runner has closed those it found,
+when a job's regional values are to be written, or, once Excel has started, its maximized window
+differs from the expected geometry or, for a job that gives a `region` without `regional_settings`,
+Excel's own `International` differs from the region's values (with single settings that is recorded
+in `excel_differs` instead); `error` when a step failed, with `failed_steps` naming each, or when a
+job's regional values changed while it ran or could not all be put back; `timeout` for a step or job
+past its limit (a hang: Excel is ended, and `hang` records what was found); `dialog` for a dialog of
+Excel's that did not close; and `memory` for an Excel past its memory limit. It also holds whether
+Excel was left clean (every workbook closed unsaved, settings restored, Excel quit: checked after
+cleanup), `notes`, and per workbook its open time and each step's status (`ok`, `refused`, `error`),
+seconds and result. What `press_keys`' `picture` items and its `alerts` record is also listed by
+step for the whole job, in `press_keys_pictures` and `press_keys_boxes`, which keep it when a step
+fails. It also records the SHA-256 of the manifest (`manifest_sha256`) and of each input file, with
+its size in bytes (`inputs`, by file name, computed from the files the job received), and a
+`header`: the fields a capture's header copies (below).
 
 **An Excel running before or after a job.** On Windows, an Excel that is already running before a
 job starts has its dialogs declined, its workbooks closed without saving and is quit, and
@@ -562,14 +575,15 @@ through Excel are secondary.
 It holds the format version (`format`), the version of the program that ran the job
 (`runner_version`), the `job_id`, `manifest_sha256`, `inputs`, `addins` (for each add-in checked
 when Excel started, its `name`, `file` (the file's name, such as `EUROTOOL.XLAM`, never its path),
-`installed_before` and `installed`; absent from headers written before the field existed), and
+`installed_before` and `installed`; absent from headers written before the field existed), `region`
+for a job with regional settings ("What a capture shows", under "Regional settings"), and
 `environment`, the machine's record:
 
 | field | what |
 |---|---|
 | `windows` or `macos` | the operating system's version and build, the architecture; the Windows edition, or the Mac's light or dark appearance |
 | `office` | on Windows, Office's version, its installed platform, the license product and the update channel |
-| `excel` | the version; the full build (`build`, text on both platforms: on Windows the version Office's installation reports, such as `16.0.19000.20000`; on a Mac Excel's bundle version, `CFBundleVersion`, which is the version and the number About Excel shows in parentheses, joined by a dot, such as `16.115.26110837` for what Excel > About Excel shows as `16.115 (26110837)`), and on Windows also Excel's own build number (`build_number`, such as `19000`); the update channel (on a Mac; on Windows it is in `office`), the operating system as Excel reports it, the calculation version, the standard font and size, the decimal and thousands separators and whether the system's are used, the international settings, and the process architecture |
+| `excel` | the version; the full build (`build`, text on both platforms: on Windows the version Office's installation reports, such as `16.0.19000.20000`; on a Mac Excel's bundle version, `CFBundleVersion`, which is the version and the number About Excel shows in parentheses, joined by a dot, such as `16.115.26110837` for what Excel > About Excel shows as `16.115 (26110837)`), and on Windows also Excel's own build number (`build_number`, such as `19000`); the update channel (on a Mac; on Windows it is in `office`), the operating system as Excel reports it, the calculation version, the standard font and size, the decimal and thousands separators and whether the system's are used, three of Excel's `Application.International` values (`international`: the decimal separator, the list separator and the country), and the process architecture |
 | `edition` | the machine's Excel edition (`found`, one of the editions above, or none when not known) and where it was read (`source`: `office products`, or `edition.txt`, the machine's configuration file) |
 | `display`, `geometry` | the screen's size in pixels and its DPI (on the Mac also its points and scale), and Excel's maximized window, each against the values expected for the machine (`geometry`: expected, found, ok) |
 | `font_smoothing` | how the machine smooths text, against the values expected for the machine (`expected`, `found`, `ok`; every value `expected` names must be found as it is). On Windows: whether smoothing is on, its type (`cleartype` or `standard`), its contrast, its subpixel order (`rgb` or `bgr`) and the ClearType tuning set per display (`directwrite`, empty when none is set); on a Mac: the `AppleFontSmoothing` setting (none when it is not set). Absent from headers written before the field existed |
@@ -589,13 +603,14 @@ ran the job.
 
 ## Repeating a job
 
-Read the manifest top to bottom. For each workbook: open the file (alerts off, links not
-updated), do each step in Excel as the table says, and close without saving. For a window capture,
-maximize Excel's window and wait until the cells have stopped changing. To confirm that you start
-from the same files, compare the SHA-256 of each regenerated input with the capture header's
-`inputs`. Compare what you get with
-the committed capture, field by field, keeping in mind the machine's record: a different Excel
-build, display scaling or locale can change what Excel displays.
+Read the manifest top to bottom. When the capture's header has `region`, first set the Windows
+account's regional settings to its `values`, before Excel starts, and put them back afterwards. For
+each workbook: open the file (alerts off, links not updated), do each step in Excel as the table
+says, and close without saving. For a window capture, maximize Excel's window and wait until the
+cells have stopped changing. To confirm that you start from the same files, compare the SHA-256 of
+each regenerated input with the capture header's `inputs`. Compare what you get with the committed
+capture, field by field, keeping in mind the machine's record: a different Excel build, display
+scaling or locale can change what Excel displays.
 
 ## What a package commits for a capture
 
@@ -631,9 +646,12 @@ out of a package's repository.
 ## Versions
 
 - **1** (2026-11-21): the first version. None of the changes below changes what a committed manifest
-  asks for, and manifests keep `"schema": 1`. A few reject what the version before accepted
-  (`read`'s `display`, `addins` with a workbook opened by the shell); no committed manifest uses
-  either.
+  asks for, and manifests keep `"schema": 1`. Some reject or refuse what an earlier version
+  accepted: inputs and texts the 2026-12-11 entry lists as refused, `read`'s `display` (2026-12-11),
+  `addins` with a workbook opened by the shell (2026-12-17), and a machine whose regional values are
+  not its stock ones (2026-12-24); and since 2026-12-24 a date filter or timeline step fails when
+  Excel holds other dates than it gave. No committed manifest uses `read`'s `display` or `addins`
+  with a workbook opened by the shell.
   - 2026-11-21, corrected before any committed capture used it: `requires.edition` is checked
     rather than only recorded; the `app` operation's `build` is the full build; and
     `requires.excel_build_min` gives one minimum per platform, keyed `windows` and `macos` (a
@@ -739,9 +757,11 @@ out of a package's repository.
     (`regional_settings`), Windows only, each value put back after the job and the region recorded
     in the header (`region`); every call into Excel's object model is made in English, so that an
     operation's text means the same in every region, and the page says which operations' texts are
-    read by the region instead; `open` takes `local`; date filters and timelines are given ISO dates
-    under regional settings and fail when Excel holds other dates; and a call a busy Excel did not
-    take is made again, the step recording it (`busy`).
+    read by the region instead; `open` takes `local`; in every job, with regional settings or
+    without, a job is refused when the machine's regional values differ from its stock ones, and a
+    date filter or timeline step fails when Excel holds other dates than it gave, while only under
+    regional settings are those dates given in ISO form; and a call a busy Excel did not take is
+    made again, the step recording it (`busy`).
   - 2026-12-25: `save_as` takes `xlsb` (Excel's binary workbook) and `xls` (Excel 97-2003), Windows
     only, and `reopen` takes such a copy; saving as `xls` records the workbook's
     `CheckCompatibility` (`check_compatibility`); and a `regional_settings` value may not hold
