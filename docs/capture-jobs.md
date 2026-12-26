@@ -133,7 +133,7 @@ the path of a file only through `input_path`, which names one of the job's input
 | `on_refused_open` | `record` (default: note the refusal, go on) or `stop` |
 | `control` | optional: a workbook opened before and after the others; a file's open or refusal counts only between two controls that opened |
 | `region` | optional, Windows only (a Mac rejects the job): `de-DE`, `es-ES` or `es-MX`; the job runs under the regional settings Windows holds for that region (below). Without it, and without `regional_settings`, the job runs under the machine's stock settings, en-US |
-| `regional_settings` | optional, Windows only: single settings over the region, or over en-US without one, each named as the value of `HKCU\Control Panel\International` it sets (`sDecimal`, `sShortDate`, `iCurrency`, and any other value of that key), or `Calendars\TwoDigitYearMax\1`, the value in which Windows keeps the last year of its two-digit-year window; each given as a text of at most 80 characters (below) |
+| `regional_settings` | optional, Windows only: single settings over the region, or over en-US without one, each named as the value of `HKCU\Control Panel\International` it sets (`sDecimal`, `sShortDate`, `iCurrency`, and any other value of that key), or `Calendars\TwoDigitYearMax\1`, the value in which Windows keeps the last year of its two-digit-year window; each given as a text of at most 80 characters, without control characters or others that show nothing, the plain space and the no-break spaces U+00A0 and U+202F excepted (below) |
 | `addins` | optional, Windows only (a Mac rejects the job): a list of Excel's own add-ins the job loads, by the title Excel lists them under. Only `Euro Currency Tools` (for `EUROCONVERT`) is accepted. A job that has `addins` and opens any workbook by the shell (`open` with `via: shell`) is `rejected`. When the runner starts Excel, whether or not the job has this field, that add-in, if Excel lists it, is checked, by its file's name and folder, to be the one Office installs, then installed if the job names it and turned off if not (`AddIn.Installed`); at the end it is put back as it was found. When the file is not the one Office installs, or the job names an add-in Excel does not list, no workbook is opened and the job's status is `error`. A named add-in is loaded with its code: macros follow Excel's Trust Center settings for that one load and are disabled again at once for every file opened after it, while the add-in stays installed, its code loaded, until the job ends |
 | `needs_person` | `true` when a step waits for a person (below) |
 | `audit` | `true` for the stricter settling check of window captures (below) |
@@ -744,4 +744,6 @@ out of a package's repository.
     take is made again, the step recording it (`busy`).
   - 2026-12-25: `save_as` takes `xlsb` (Excel's binary workbook) and `xls` (Excel 97-2003), Windows
     only, and `reopen` takes such a copy; saving as `xls` records the workbook's
-    `CheckCompatibility` (`check_compatibility`).
+    `CheckCompatibility` (`check_compatibility`); and a `regional_settings` value may not hold
+    control characters or others that show nothing, the plain space and the no-break spaces U+00A0
+    and U+202F excepted.
